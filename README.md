@@ -29,7 +29,7 @@ It's free, open source, and runs on a small PC. A gaming PC in another room is o
 
 ### One row for everything
 
-Your apps sit in one row, with what you watched last at the front. Behind them is a hand-drawn landscape that follows the
+Your apps sit in one row, with what you watched last at the front. Behind them is an animated landscape that follows the
 time of day and the weather outside.
 
 <img src="docs/readme/home.webp" alt="Home screen at dusk with the Gaming tile selected" width="100%">
