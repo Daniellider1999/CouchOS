@@ -9,7 +9,8 @@ $ErrorActionPreference = 'Continue'
 $Port    = 8099
 $Base    = "http://localhost:$Port/"
 $Root    = $PSScriptRoot
-. (Join-Path $Root '..\tools\_setup.ps1')      # $Setup = setup.json with its defaults
+# $Setup = setup.json with its defaults; the service sits beside tools\ or beside the launcher's folder
+. ('..\tools', '..\launcher\tools' | ForEach-Object { Join-Path $Root "$_\_setup.ps1" } | Where-Object { Test-Path $_ } | Select-Object -First 1)
 $HA      = $Setup.ha.url
 $Tv      = $Setup.ha.tv
 $TvInput = $Setup.ha.input
