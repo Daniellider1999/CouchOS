@@ -47,6 +47,7 @@ Every field can be left out; then the default counts.
 | `home` | `%LOCALAPPDATA%\CouchOS` | Folder for `wallpapers` and `logs` |
 | `device` | Windows computer name | This PC's name in Spotify |
 | `api_lan` | `false` | `true` lets other devices in your network use the [local API](#local-api) |
+| `updates` | `true` | Look for a new version on GitHub every 6 hours and offer it in the menu |
 | `ha.enabled` | `false` | Use Home Assistant |
 | `ha.url` | | Its address |
 | `ha.tv` | | Entity of the TV |

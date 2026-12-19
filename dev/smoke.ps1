@@ -64,8 +64,25 @@ try {
   $r = $null; for ($n = 0; $n -lt 30 -and -not $r; $n++) { Start-Sleep -Milliseconds 500; try { $r = Invoke-WebRequest http://localhost:8099/state -UseBasicParsing } catch { } }
   Need ($r -and $r.StatusCode -eq 200) 'Now Playing service answers'
   Stop-Process -Id $np.Id -Force
+
+  # 4. an update: download, check, install over the running version, start again; the autostart stays
+  $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  Set-ItemProperty $run 'CouchOS Launcher' "`"$exe`""
+  Stop-Process -Id $p.Id -Force; Start-Sleep 2
+  $feed = Start-Process node -PassThru -WindowStyle Hidden -ArgumentList 'dev\update-feed.mjs', "`"$($setup.FullName)`""
+  Start-Sleep 2
+  $env:COUCHOS_UPDATE_FEED = 'http://127.0.0.1:8791/'
+  $p = Start-Process $exe -PassThru
+  Wait-Log 'update: installing 9.9.9'
+  $new = $null; for ($n = 0; $n -lt 120 -and -not $new; $n++) { Start-Sleep 1; $new = Get-Process couchos-launcher -EA SilentlyContinue | Where-Object { $_.Id -ne $p.Id } }
+  Need $new 'Couch OS starts again after the update'
+  Start-Sleep 8; Shot 'updated'
+  Need ([bool](Get-Process -Id $new.Id -EA SilentlyContinue)) 'the updated home screen stays open'
+  Need ([bool](Get-ItemProperty $run).'CouchOS Launcher') 'the autostart survives the update'
+  Need ((Get-Content (Join-Path $data 'setup.json') -Raw) -match 'done') 'the setup survives the update'
 }
 finally {
+  $env:COUCHOS_UPDATE_FEED = $null
   Copy-Item (Join-Path $data 'launcher.log') $Out -EA SilentlyContinue
   Get-Process couchos-launcher -EA SilentlyContinue | Stop-Process -Force
 }

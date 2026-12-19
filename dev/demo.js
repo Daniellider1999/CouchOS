@@ -24,7 +24,7 @@
       const tiles = JSON.parse(t).tiles.filter(x => !x.id.includes('@') && !HIDE.includes(x.id));
       return { tiles, all: tiles, presets: [] };
     },
-    get_status: () => ({ service: true, ha: HA, ts: 1, tv: HA ? 'on' : null, source: HA ? 'HDMI 1' : null, weather: HA ? 'partlycloudy' : null, gamepc: PC, stream: false, active: null, pads: [{ n: 1, kind: 'xbox', via: 'bt', bat: 'full', pct: 84, chg: false, addr: 'aa' }], spotify: MUSIC ? { state: 'playing', title: 'Slow Lanterns', artist: 'Paper Boats', source: 'LIVINGROOM' } : { state: 'idle' } }),
+    get_status: () => ({ service: true, update: q.get('update'), ha: HA, ts: 1, tv: HA ? 'on' : null, source: HA ? 'HDMI 1' : null, weather: HA ? 'partlycloudy' : null, gamepc: PC, stream: false, active: null, pads: [{ n: 1, kind: 'xbox', via: 'bt', bat: 'full', pct: 84, chg: false, addr: 'aa' }], spotify: MUSIC ? { state: 'playing', title: 'Slow Lanterns', artist: 'Paper Boats', source: 'LIVINGROOM' } : { state: 'idle' } }),
     anime_feed: () => ANIME ? ({ items: [it(0), it(1), it(2)], airing: [{ title: SHOWS[3][0], ep: 11, at: now + 86400, cover: A(SHOWS[3][1]) }, { title: SHOWS[4][0], ep: 9, at: now + 186400, cover: A(SHOWS[4][1]) }], notes: [], library: { shows: 13, files: 164 }, coming: [] }) : ({ items: [], airing: [], notes: [], library: {}, coming: [] }),
     anime_hub_home: () => ({ watching: row(0, 5), trending: row(3), season: row(5), seasonName: ['FALL', 2026], popular: row(2), top: row(4), movies: row(1), genres: ['Action', 'Drama', 'Fantasy'] }),
     anime_hub_media: a => ({ ...media(a.id - 100), relations: [], recommendations: row(4, 6), characters: [], studios: ['Paper Moon'], airing: null }),

@@ -91,11 +91,19 @@ The [setup guide](docs/SETUP.md) explains every step, including Home Assistant a
 Couch OS started in one living room and was made for it. On other TVs and controllers you may find rough edges, and
 [reports about them](https://github.com/Daniellider1999/CouchOS/issues) are welcome.
 
+## Updates
+
+When a new version is out, the home screen says so and an **Update** button appears in the menu. Press it, and Couch OS
+downloads the new version, installs it and starts again. Your settings, tiles and wallpapers stay. Version 1.0.0 doesn't have
+the button yet: run the newest installer over it once. [CHANGELOG.md](CHANGELOG.md) lists what changed.
+
 ## Privacy
 
 - No account, no tracking, no advertising, and no Couch OS server.
 - Everything you set up stays in `%LOCALAPPDATA%\CouchOS` on your PC.
 - You sign in to Home Assistant on its own page. Couch OS keeps only the sign-in key, encrypted for your Windows account.
+- Couch OS asks GitHub for the newest version every 6 hours. `"updates": false` in [setup.json](docs/CONFIGURATION.md) turns
+  that off.
 - Lyrics are looked up at [lrclib.net](https://lrclib.net) by song title and artist while **Now playing** is open. Skip times for
   anime openings come from [aniskip.com](https://aniskip.com).
 
@@ -162,7 +170,8 @@ living room first, so some internal names are German.
 <details>
 <summary><b>Release a new version</b></summary>
 
-Raise the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a tag:
+Raise the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, move the "Not released yet" notes
+in `CHANGELOG.md` under the new number, then push a tag:
 
 ```powershell
 git tag -a v1.0.1 -m "Couch OS 1.0.1" -m "What's new, as Markdown"

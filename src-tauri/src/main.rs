@@ -21,6 +21,7 @@ mod pad;
 mod setup;
 mod sysvol;
 mod tv;
+mod update;
 mod walls;
 mod win;
 mod wizard;
@@ -1367,6 +1368,7 @@ fn status_json(sh: &Shared) -> Value {
     let local = local_spotify(sh, false);
     if let Value::Object(m) = &mut s {
         m.insert("stream".into(), json!(sh.stream.load(SeqCst)));
+        m.insert("update".into(), update::status());
         m.insert("pads".into(), sh.pads.lock().unwrap().clone());
         m.insert("active".into(), json!(sh.active.lock().unwrap().as_ref().map(|a| a.id.clone())));
         // Spotify on this PC: the local media session is current to the second, HA lags 10-30 s behind
@@ -1540,6 +1542,7 @@ fn action(app: AppHandle, name: String) -> Result<String, String> {
         "restart" => {
             app.restart();
         }
+        "update" => update::install(&app),
         "setup" if !setup::get().locked => {
             std::process::Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
                 .args(["--after-setup", "--setup"]).spawn().map_err(|e| e.to_string())?;
@@ -2973,9 +2976,12 @@ fn main() {
             if wizard {
                 return Ok(()); // only the wizard page and the controllers
             }
+            let fresh = update::version_changed(); // after an update the service must run its new script
             if st.ha.enabled && st.ha.start_service {
-                wizard::start_service(false);
+                thread::spawn(move || wizard::start_service(fresh));
             }
+            let uh = h.clone();
+            thread::spawn(move || update::run(uh));
             spawn(watcher);
             spawn(kbd_loop);
             spawn(status_loop);

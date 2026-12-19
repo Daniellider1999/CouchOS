@@ -37,7 +37,7 @@ const DE = {
   liGrade: 'Eigene Videos nach Tageszeit färben', liGradeS: 'abends wärmer, nachts kühler und dunkler',
   liRest: 'Ruheansicht', liRestS: 'nur noch dein Hintergrund und die Uhr, jede Taste holt alles zurück', liRestV: s => s ? 'Nach ' + s + ' Sekunden' : 'Aus',
   liBoot: 'Startanimation', liBootS: 'wenn der Fernseher zu Couch OS wechselt', liSound: 'Startton', liSoundS: 'bleibt still, wenn schon Musik läuft',
-  liSoundV: { projector: 'Projektor', felt: 'Filz', glass: 'Glas', off: 'Aus' }, liStyleS: 'Saga und Horizont sind die bisherigen Looks', liOffline: 'Home Assistant nicht erreichbar', liSvc: 'Couch-OS-Dienst nicht erreichbar',
+  liSoundV: { projector: 'Projektor', felt: 'Filz', glass: 'Glas', off: 'Aus' }, liStyleS: 'Saga und Horizont sind die bisherigen Looks', liOffline: 'Home Assistant nicht erreichbar', liUpd: () => `Couch OS ${status.update} ist da: ≡ Menü`, liSvc: 'Couch-OS-Dienst nicht erreichbar',
   liSpeedS: 'Szenen, Himmel und Videos, 1× ist am flüssigsten',
   liMore: 'Mehr', liGoOn: 'Angefangene Serien', liFetch: 'Jetzt suchen',
   liNewEps: n => n === 1 ? '1 neue Folge' : n + ' neue Folgen', liNoNew: 'Keine neue Folge', liAllWeek: 'Ganze Woche',
@@ -58,7 +58,7 @@ const EN = {
   liGrade: 'Colour my videos by time of day', liGradeS: 'warmer in the evening, cooler and darker at night',
   liRest: 'Rest view', liRestS: 'just your wallpaper and the clock, any button brings everything back', liRestV: s => s ? 'After ' + s + ' seconds' : 'Off',
   liBoot: 'Start-up animation', liBootS: 'when the TV switches to Couch OS', liSound: 'Start-up sound', liSoundS: 'stays silent while music is playing',
-  liSoundV: { projector: 'Projector', felt: 'Felt', glass: 'Glass', off: 'Off' }, liStyleS: 'Saga and Horizont are the previous looks', liOffline: 'Home Assistant is not reachable', liSvc: 'The Couch OS service is not reachable',
+  liSoundV: { projector: 'Projector', felt: 'Felt', glass: 'Glass', off: 'Off' }, liStyleS: 'Saga and Horizont are the previous looks', liOffline: 'Home Assistant is not reachable', liUpd: () => `Couch OS ${status.update} is here: ≡ Menu`, liSvc: 'The Couch OS service is not reachable',
   liSpeedS: 'scenes, sky and videos, 1× is the smoothest',
   liMore: 'More', liGoOn: 'Started shows', liFetch: 'Look for it now',
   liNewEps: n => n === 1 ? '1 new episode' : n + ' new episodes', liNoNew: 'No new episode', liAllWeek: 'Whole week',
@@ -91,8 +91,8 @@ function cont() {
   if (act) return { k: 'app' + act.id, t: act, lab: tx('liBackTo') + ' ' + tl(act, 'name'), title: tl(act, 'name'), line: tx('running').split(' · ')[0] };
   const it = animeHome()[0];
   if (it) return { k: 'ep' + it.id + '-' + it.ep + animeNew(it), it, lab: tx('liContinue'), title: it.title, line: epLine(it), neu: animeNew(it), img: it.still || it.banner || it.cover };
-  const t = tiles[focus];
-  return t ? { k: 'last' + t.id, t, lab: tx('liLast'), title: tl(t, 'name'), line: tl(t, 'line') } : { k: 'none', lab: '', title: tx('noTiles'), line: tx('checkTiles') };
+  const last = tiles.find(t => t.id === prefs.lastOpen), t = last || tiles[0];   // what was opened last, never what the focus passed
+  return t ? { k: 'last' + t.id, t, lab: last ? tx('liLast') : tx('liOpen'), title: tl(t, 'name'), line: tl(t, 'line') } : { k: 'none', lab: '', title: tx('noTiles'), line: tx('checkTiles') };
 }
 const epLine = it => (it.ep != null ? tx('asEp', it.ep) : '') + (it.epTitle && !/^(episode|folge) \d+$/i.test(it.epTitle) ? ', ' + it.epTitle : '');
 
@@ -199,7 +199,7 @@ function place() {                                   // everything that depends 
   E('li').classList.toggle('down', s.r === 1);
   const a = s.r === 'n' ? tx(shelfNow()[s.col].coming ? comingWay(shelfNow()[s.col]) ? 'liPage' : 'liFetch' : 'liPlay') : s.r ? (m.items ? tx('liPlay') : tx('liChoose')) : s.c ? tx('liOpen') : cont().it ? tx('liPlay') : tx('liOpen');
   put('li-foot', [a, s.r, m && below(m), prefs.lang, kbdMode].join('|'), (!s.r && m ? `<span class="l"><span class="dn"><i>${g('down')}</i><b>${esc(tx('liMore'))}: ${esc(below(m))}</b></span></span>` : '') + hint([['A', a], ['X', tx('liOptions')], ['Y', tx('liNp')], ...(s.r ? [['B', tx('liBack')]] : []), ['≡', tx('liMenu')]]));
-  const bad = !status.service ? (status.ts || s.seen ? tx('liSvc') : '') : SETUP.ha && !status.ha ? tx('liOffline') : ''; if (status.service) s.seen = true;
+  const bad = !status.service ? (status.ts || s.seen ? tx('liSvc') : '') : SETUP.ha && !status.ha ? tx('liOffline') : status.update ? tx('liUpd') : ''; if (status.service) s.seen = true;
   put('li-warn', bad, esc(bad));
   light(`${s.r}-${s.r ? s.col : s.c}`);
   const row = E('li-apps'), e = row.querySelector(`[data-f="0-${s.c}"]`);
@@ -359,13 +359,14 @@ const own = {
   liGrade: { n: 'liGrade', s: 'liGradeS', v: () => tx('onOff')[prefs.grade ? 1 : 0], cyc: () => { prefs.grade = !prefs.grade; grade(); } },
   liRest: { n: 'liRest', s: 'liRestS', v: () => tx('liRestV', restAfter()), cyc: d => { const L = [0, 45, 90]; prefs.rest = L[(L.indexOf(restAfter()) + d + 3) % 3]; } },
   pads: { n: () => padsTitle(), s: 'padsAdd', act: () => PD.open() },
+  updRow: { n: 'updRow', s: 'updSub', act: () => updateNow(), when: () => !!status.update },
   liBoot: { n: 'liBoot', s: 'liBootS', v: () => tx('onOff')[prefs.bootAnim === false ? 0 : 1], cyc: () => { prefs.bootAnim = prefs.bootAnim === false; } },
   liSound: { n: 'liSound', s: 'liSoundS', v: () => tx('liSoundV')[sound()], cyc: d => { const L = ['projector', 'felt', 'glass', 'off']; prefs.bootSound = L[(L.indexOf(sound()) + d + 4) % 4]; playSound(); } },
 };
 const restAfter = () => [0, 45, 90].includes(prefs.rest) ? prefs.rest : 45;
 const CATS = [['styleRow', 'accent', 'liTrans', 'liMotion', 'lang'], ['background', 'tileWpOnRow', 'liGrade', 'liRest', 'wpSpeedRow', 'rainRow', 'prevTod', 'prevWx'],
-  ['albumAccRow', 'vizRow', 'vizBgRow', 'vizFxRow', 'jamEnd'], ['preset', 'saveLook', 'newPreset', 'arrange', 'newTile'], ['liBoot', 'liSound', 'pads', 'rumbleRow', 'screenOff', 'reload', 'restart', 'setupRow']];
-const rowsOf = c => CATS[c].map(n => own[n] || ROWS.find(r => r.n === n)).filter(Boolean);
+  ['albumAccRow', 'vizRow', 'vizBgRow', 'vizFxRow', 'jamEnd'], ['preset', 'saveLook', 'newPreset', 'arrange', 'newTile'], ['liBoot', 'liSound', 'pads', 'rumbleRow', 'screenOff', 'reload', 'restart', 'updRow', 'setupRow']];
+const rowsOf = c => CATS[c].map(n => own[n] || ROWS.find(r => r.n === n)).filter(r => r && (!r.when || r.when()));
 function openSet(cat = 0, r = -1) { menu = 0; s.set = { cat, r }; presetSel = Math.max(0, presets.findIndex(p => p.name === prefs.preset)); sheetRender(); }
 function sheetRender() {
   const el = E('li-set'), fresh = el.hidden, q = s.set;

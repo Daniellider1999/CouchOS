@@ -14,6 +14,7 @@ tauri = { version = "2", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }   # couch edits keep the key order of tiles.json
 ureq = "2"
+sha2 = "0.10"
 tiny_http = "0.12"
 sysinfo = "0.33"
 base64 = "0.22"

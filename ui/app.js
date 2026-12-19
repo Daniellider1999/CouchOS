@@ -24,6 +24,7 @@ const IC = {
   anime: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5v4M16.5 18.5h4"/>',
   web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
   app: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  load: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
   home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   pc: '<rect x="3" y="5" width="18" height="11" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
   hdmi: '<path d="M4 8h16v5l-3 3H7l-3-3z"/>',
@@ -150,7 +151,7 @@ const STR = {
               teal: 'Himmel · Petrol', amber: 'Himmel · Bernstein', silver: 'Himmel · Mondsilber' },
     backgroundSub: 'für Kacheln „Wie Hintergrund“ · Schwarz gilt für alle',
     tileWpRow: 'Hintergrund dieser Kachel', tileWpSub: (n, st) => n + ' · im Stil ' + st, tileWpStd: v => 'Standard · ' + v, tileWpGlobal: 'Wie Hintergrund',
-    tileWpOnRow: 'Hintergrund je Kachel', tileWpOnSub: 'jede Kachel ihr eigenes Bild, sanft überblendet', onOff: ['Aus', 'An'], setupRow: 'Einrichtung', setupSub: 'Fernseher, Gaming-PC und Apps noch einmal einrichten',
+    tileWpOnRow: 'Hintergrund je Kachel', tileWpOnSub: 'jede Kachel ihr eigenes Bild, sanft überblendet', onOff: ['Aus', 'An'], updRow: () => 'Couch OS ' + status.update + ' installieren', updSub: 'lädt die neue Version und startet Couch OS neu', updBusy: 'Couch OS wird aktualisiert', updFail: 'Das Update hat nicht geklappt. Versuch es später noch einmal.', setupRow: 'Einrichtung', setupSub: 'Fernseher, Gaming-PC und Apps noch einmal einrichten',
     styleRow: 'Stil', styleSub: 'Saga = Szenen und Erzählschrift · Horizont = der bisherige Look',
     styles: { horizont: 'Horizont', saga: 'Saga' },
     wpSpeedRow: 'Tempo Hintergrund', wpSpeedSub: 'Szenen, Himmel und Videos',
@@ -246,7 +247,7 @@ const STR = {
               teal: 'Sky · teal', amber: 'Sky · amber', silver: 'Sky · moon silver' },
     backgroundSub: 'for tiles set to “Like background” · black applies to all',
     tileWpRow: 'Wallpaper of this tile', tileWpSub: (n, st) => n + ' · in style ' + st, tileWpStd: v => 'Default · ' + v, tileWpGlobal: 'Like background',
-    tileWpOnRow: 'Wallpaper per tile', tileWpOnSub: 'every tile its own picture, crossfaded', onOff: ['Off', 'On'], setupRow: 'Setup', setupSub: 'go through TV, gaming PC and apps again',
+    tileWpOnRow: 'Wallpaper per tile', tileWpOnSub: 'every tile its own picture, crossfaded', onOff: ['Off', 'On'], updRow: () => 'Update to Couch OS ' + status.update, updSub: 'downloads the new version and restarts Couch OS', updBusy: 'Updating Couch OS', updFail: 'The update did not work. Please try again later.', setupRow: 'Setup', setupSub: 'go through TV, gaming PC and apps again',
     styleRow: 'Style', styleSub: 'Saga = scenes and storybook type · Horizont = the previous look',
     styles: { horizont: 'Horizont', saga: 'Saga' },
     wpSpeedRow: 'Wallpaper speed', wpSpeedSub: 'scenes, sky and videos',
@@ -523,6 +524,15 @@ function moveV(d) {
   } else if (prefs.layout === 'list') move(d);
 }
 
+// the last thing really opened, for the first card; only moving over a tile does not count (2026-12-19)
+function opened(id) { if (id && prefs.lastOpen !== id) { prefs.lastOpen = id; savePrefs(); } }
+async function updateNow() {
+  menu = -1; sheet();
+  $('launch').innerHTML = `<div class="l-box"><div class="l-ic">${svg('load')}</div><div class="l-t">${esc(tx('updBusy'))}</div><div class="l-s">${esc(tx('updSub'))}</div><div class="l-bar"></div></div>`;
+  $('launch').hidden = false; clearTimeout(launchTimer); launchTimer = setTimeout(hideLaunch, 600000);
+  try { await invoke('action', { name: 'update' }); } catch (e) { hideLaunch(); toast(tx('updFail'), 5000); }
+}
+
 async function open() {
   const t = tiles[focus];
   if (!t || busyId) return;
@@ -540,6 +550,7 @@ async function open() {
   try {
     const msg = await invoke('launch_tile', { id: t.id });
     if (msg) toast(rmsg(msg));
+    opened(t.id);
     if (msg === 'läuft schon') hideLaunch();
     if (t.view === 'nowplaying') { hideLaunch(); npStartAt = Date.now(); npShow(); }
   } catch (e) { hideLaunch(); toast(rmsg(e), 4500); }
@@ -894,6 +905,7 @@ let npStartAt = 0;   // when a Spotify scene (Alexa or the Musik tile) asked for
 let np = null;   // { pic, playing, lastPlay, track:{title,pos,at,dur,playing}, shown, timer }
 function npShow() {
   if (np) return;
+  opened((tiles.find(t => t.view === 'nowplaying') || {}).id);
   np = { pic: null, playing: false, lastPlay: Date.now(), track: { title: null, pos: 0, at: Date.now(), dur: 0, playing: false }, shown: 0, opened: Date.now() };
   $('np').hidden = false; document.body.classList.add('np-on');
   $('np-title').textContent = ''; $('np-artist').textContent = tx('npLoading'); $('np-album').textContent = ''; $('np-state').textContent = '';
@@ -1447,6 +1459,7 @@ function ovItems() {
   else if (lib || np) L.push({ k: 'home', n: tx('ovHome'), ic: 'home' });
   if (ov.run && !ov.tvapp) L.push({ k: 'quit', n: ov.stream ? tx('ovQuitStream') : tx('ovQuit', ovName()), s: ov.stream ? tx('ovQuitSub') : '' });
   if (licht() && ov.local) L.push({ k: 'settings', n: tx('liSet'), ic: 'gear' });
+  if (ov.local && status.update) L.push({ k: 'update', n: tx('updRow'), s: tx('updSub'), ic: 'load' });
   L.push({ k: 'off', n: tx('off'), s: tx('offSub'), power: true });
   return L;
 }
@@ -1577,6 +1590,7 @@ async function ovAct() {
   if (k === 'home') return ovToHome();
   if (k === 'tvapp') return ovLaunch(tiles.findIndex(x => ov.t && x.id === ov.t.id));
   if (k === 'settings') { ovHide(); openMenu(); return; }
+  if (k === 'update') { ovHide(); libHide(); if (np) npHide(); return updateNow(); }
   if (k === 'apps') return ovLaunch(ov.app);
   if (k === 'pads') return PD.open();
   if (k === 'vol') return ovVol(0, !(ov.vol && ov.vol.muted));
@@ -1887,6 +1901,7 @@ function onStatus(s) {
   const onHdmi4 = s.tv === 'on' && s.source === SETUP.input;
   if (onHdmi4 && wasOnHdmi4 === false) { lastInput = Date.now(); idle(); if (!np) playIntro(); }   // TV just switched to the Couch UI
   if (s.service) wasOnHdmi4 = onHdmi4;
+  if (s.active && s.active !== status.active) opened(s.active);   // also what a voice command or another device started
   status = s; renderStatus(); update(); miniUpdate(); albumAccent();
   const w = weatherKind(s.weather);
   if (w !== wx) { wx = w; wpDirty = true; }

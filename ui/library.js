@@ -61,7 +61,7 @@ const imgFade = root => root.querySelectorAll('img').forEach(im => {
 
 function libOpen(tab) {
   if (lib) { lib.tab = tab; libRender(); return; }
-  buzz('select');
+  buzz('select'); opened((tiles.find(t => t.view === 'anime') || {}).id);
   lib = { tab, shows: [], si: 0, show: null, ni: 0, state: 'loading', bg: '', hub: null, keep: false };
   if (licht()) LA.opened();
   shelfSel(-1);

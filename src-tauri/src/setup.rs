@@ -21,6 +21,8 @@ pub struct Setup {
     pub device: String,
     /// true = the local API (:8765) also answers other devices in the network, always with the token
     pub api_lan: bool,
+    /// look for new versions on GitHub and offer them in the menu (installed copies only)
+    pub updates: bool,
     pub ha: Ha,
     pub gaming: Gaming,
     pub anime: Anime,
@@ -90,7 +92,7 @@ pub struct Anime {
 
 impl Default for Setup {
     fn default() -> Self {
-        Setup { done: false, locked: false, lang: "en".into(), home: String::new(), device: String::new(), api_lan: false,
+        Setup { done: false, locked: false, lang: "en".into(), home: String::new(), device: String::new(), api_lan: false, updates: true,
             ha: Ha::default(), gaming: Gaming::default(), anime: Anime::default() }
     }
 }
