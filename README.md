@@ -76,7 +76,9 @@ On the first start, Couch OS looks for your apps, your TV and your gaming PC and
 2. **Follow the setup.** Skip whatever you don't have. A keyboard helps for names and addresses.
 3. **Lean back.** Press **≡** on the home screen for settings.
 
-The [setup guide](docs/SETUP.md) explains every step, including Home Assistant and the gaming PC.
+The [setup guide](docs/SETUP.md) explains every step, with what each optional part gives you:
+[controlling the TV](docs/SETUP.md#3-control-the-tv-optional) · [gaming PC](docs/SETUP.md#4-stream-from-a-gaming-pc-optional) ·
+[anime with Seanime and AniList](docs/SETUP.md#5-anime-library-optional)
 
 ## What you need
 

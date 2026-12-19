@@ -34,8 +34,8 @@ fn programs() -> Value {
         "moonlight": first(&[format!(r"{pf}\Moonlight Game Streaming\Moonlight.exe")]),
         "spotify": spotify,
         "vacuumtube": first(&[format!(r"{local}\Programs\VacuumTube\VacuumTube.exe"), format!(r"{pf}\VacuumTube\VacuumTube.exe")]),
-        "seanime": first(&[format!(r"{local}\Programs\Seanime\seanime.exe"), format!(r"{pf}\Seanime\seanime.exe")]),
-        "mpv": on_path("mpv.exe"),
+        "seanime": first(&[format!(r"{local}\Programs\Seanime\seanime.exe"), format!(r"{pf}\Seanime\seanime.exe"), r"C:\Seanime\seanime.exe".into()]),
+        "mpv": Some(on_path("mpv.exe")).filter(|p| !p.is_empty()).unwrap_or_else(|| first(&[format!(r"{pf}\MPV Player\mpv.exe"), format!(r"{pf}\mpv\mpv.exe")])),
         "ffmpeg": on_path("ffmpeg.exe"),
     })
 }
@@ -228,9 +228,13 @@ pub fn wiz_open(what: String) -> Result<(), String> {
         "moonlight" => "https://moonlight-stream.org",
         "spotify" => "https://www.spotify.com/download/windows/",
         "vacuumtube" => "https://github.com/shy1132/VacuumTube/releases",
-        "seanime" => "https://seanime.app",
+        "seanime" => "https://github.com/5rahim/seanime/releases/latest",
+        "mpv" => "https://mpv.io/installation/",
         "ha" => "https://www.home-assistant.io/installation/",
         "guide" => "https://github.com/Daniellider1999/CouchOS/blob/main/docs/SETUP.md",
+        "guide-tv" => "https://github.com/Daniellider1999/CouchOS/blob/main/docs/SETUP.md#3-control-the-tv-optional",
+        "guide-gaming" => "https://github.com/Daniellider1999/CouchOS/blob/main/docs/SETUP.md#4-stream-from-a-gaming-pc-optional",
+        "guide-anime" => "https://github.com/Daniellider1999/CouchOS/blob/main/docs/SETUP.md#5-anime-library-optional",
         _ => return Err("unknown".into()),
     })
 }

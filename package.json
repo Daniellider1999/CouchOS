@@ -1,7 +1,7 @@
 {
   "name": "couchos",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "scripts": {
     "demo": "node dev/serve.mjs",

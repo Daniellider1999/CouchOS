@@ -47,4 +47,18 @@ footer p { margin: 0; text-shadow: 0 0 .6vw #000; }
 #steps { display: flex; gap: 1.5vw; margin: 0; padding: 0; list-style: none; color: var(--low); }
 #steps li[aria-current] { color: var(--ink); font-weight: 600; }
 #steps li.done { color: var(--acc); }
+/* "How it works": wider and darker, two columns */
+#shade { transition: background-color .3s; }
+.help #shade { background-color: #0b0a09d9; }
+.help main { width: 88vw; }
+.help h1 { font-size: 2.8vw; }
+.help p { max-width: 66vw; }
+.how { display: grid; grid-template-columns: 26vw 1fr; gap: 4vw; margin-bottom: 1.8vw; max-width: 84vw; }
+.how h2 { margin: 0 0 .7vw; color: var(--ink); font-size: 1.35vw; font-weight: 600; }
+.how ul, .how ol { margin: 0; padding: 0; list-style: none; display: grid; gap: .75vw; counter-reset: n; }
+.how li { position: relative; padding-left: 2.2vw; line-height: 1.42; text-wrap: pretty; user-select: text; }
+.how li::before { position: absolute; left: 0; color: var(--acc); font-weight: 640; }
+.how ul li { padding-left: 1.3vw; }
+.how ul li::before { content: ""; width: .45vw; height: .45vw; border-radius: 50%; background: var(--acc); top: .58vw; }
+.how ol li::before { counter-increment: n; content: counter(n); }
 @media (prefers-reduced-motion: reduce) { main > * { animation: none; } }
