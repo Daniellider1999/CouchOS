@@ -2859,6 +2859,36 @@ fn api_loop(app: AppHandle, sh: Arc<Shared>) {
     }
 }
 
+/// The pages are drawn for a 16:9 TV. On any other screen they get a centred 16:9 area, the rest stays black.
+fn fit_16x9(w: &tauri::WebviewWindow) {
+    static FITTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let Ok(s) = w.inner_size() else { return };
+    let Some((x, y, cw, ch)) = box_16x9(s.width, s.height, FITTED.load(SeqCst)) else { return };
+    FITTED.store(true, SeqCst);
+    let v: &tauri::Webview = w.as_ref();
+    let r = v.set_bounds(tauri::Rect { position: tauri::PhysicalPosition::new(x as i32, y as i32).into(), size: tauri::PhysicalSize::new(cw, ch).into() });
+    log(&format!("screen {}x{}: picture {cw}x{ch} in the middle {}", s.width, s.height, r.err().map(|e| e.to_string()).unwrap_or_default()));
+}
+/// (x, y, width, height), None = leave the webview alone (a 16:9 screen that was never fitted)
+fn box_16x9(w: u32, h: u32, fitted: bool) -> Option<(u32, u32, u32, u32)> {
+    let (a, b) = (w as u64 * 9, h as u64 * 16);
+    if w == 0 || h == 0 || (!fitted && a.abs_diff(b) * 100 < b) {
+        return None;
+    }
+    let (cw, ch) = if a > b { ((h as u64 * 16 / 9) as u32, h) } else { (w, (w as u64 * 9 / 16) as u32) };
+    Some(((w - cw) / 2, (h - ch) / 2, cw, ch))
+}
+#[cfg(test)]
+#[test]
+fn other_screens_get_a_16x9_box() {
+    for (w, h) in [(3840, 2160), (1920, 1080), (1366, 768)] {
+        assert_eq!(box_16x9(w, h, false), None);
+    }
+    assert_eq!(box_16x9(1024, 768, false), Some((0, 96, 1024, 576)));
+    assert_eq!(box_16x9(2560, 1080, false), Some((320, 0, 1920, 1080)));
+    assert_eq!(box_16x9(1920, 1080, true), Some((0, 0, 1920, 1080)));
+}
+
 fn main() {
     // after the wizard the launcher starts itself again: wait for the old one to be gone
     let after = std::env::args().any(|a| a == "--after-setup");
@@ -2922,6 +2952,13 @@ fn main() {
                 if let Ok(hw) = w.hwnd() {
                     sh2.hwnd.store(hw.0 as isize, SeqCst);
                 }
+                fit_16x9(&w);
+                let w2 = w.clone();
+                w.on_window_event(move |e| {
+                    if matches!(e, tauri::WindowEvent::Resized(_)) {
+                        fit_16x9(&w2);
+                    }
+                });
             }
             let spawn = |f: fn(AppHandle, Arc<Shared>)| {
                 let (h, s) = (h.clone(), sh2.clone());
