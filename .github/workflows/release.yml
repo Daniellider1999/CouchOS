@@ -1,0 +1,33 @@
+name: Release
+
+# Push an annotated tag like v1.0.1 to test, build and publish a release. Its notes are the tag's message.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  publish:
+    needs: check
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: installer, path: out }
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # checkout only fetches the commit; get the annotated tag so its message is available
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git for-each-ref "refs/tags/${GITHUB_REF_NAME}" --format='%(contents:body)' > notes.md
+          v="${GITHUB_REF_NAME#v}"
+          mv out/*.exe "out/CouchOS-${v}-setup.exe"
+          gh release create "$GITHUB_REF_NAME" "out/CouchOS-${v}-setup.exe" --title "Couch OS ${v}" --notes-file notes.md --verify-tag

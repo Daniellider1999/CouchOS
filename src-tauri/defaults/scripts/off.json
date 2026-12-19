@@ -1,0 +1,36 @@
+{
+  "alias": "Couch OS",
+  "description": "Made by the Couch OS setup. Pauses Spotify and switches the TV off. The Now Playing service also ends a running game stream.",
+  "icon": "mdi:power-sleep",
+  "mode": "restart",
+  "sequence": [
+    {
+      "if": [
+        {
+          "condition": "state",
+          "entity_id": "{{SPOTIFY}}",
+          "state": "playing"
+        }
+      ],
+      "then": [
+        {
+          "action": "media_player.media_pause",
+          "continue_on_error": true,
+          "target": {
+            "entity_id": "{{SPOTIFY}}"
+          }
+        }
+      ]
+    },
+    {
+      "action": "media_player.turn_off",
+      "continue_on_error": true,
+      "target": {
+        "entity_id": "{{TV}}"
+      }
+    },
+    {
+      "delay": "00:00:08"
+    }
+  ]
+}

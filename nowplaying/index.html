@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Now Playing</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  /* OLED rules: dark everywhere, nothing static for long (whole stage drifts),
+     dims 2 min after pause, black after 5 min, no cursor. */
+  :root { --fade: 1.2s; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #d4d4d4; overflow: hidden; cursor: none;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  #bg { position: fixed; inset: -12vh; width: calc(100% + 24vh); height: calc(100% + 24vh); object-fit: cover;
+    filter: blur(70px) saturate(1.5) brightness(.45); opacity: 0; transition: opacity var(--fade); }
+  #shade { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,.15), rgba(0,0,0,.75)); }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6vw;
+    padding: 0 8vw; transition: opacity 2s; animation: drift 240s ease-in-out infinite alternate; }
+  /* every 15 min cover and text swap sides (see JS) */
+  body.swap #stage { flex-direction: row-reverse; }
+  body.swap #meta { text-align: right; align-items: flex-end; }
+  body.fading #stage { opacity: 0 !important; }
+  @keyframes drift {
+    0%   { transform: translate(0, 0); }
+    20%  { transform: translate(40px, -28px); }
+    40%  { transform: translate(-36px, 22px); }
+    60%  { transform: translate(28px, 34px); }
+    80%  { transform: translate(-42px, -18px); }
+    100% { transform: translate(20px, -36px); }
+  }
+  #cover { width: 46vh; height: 46vh; border-radius: 2.2vh; object-fit: cover; flex: none;
+    box-shadow: 0 3vh 8vh rgba(0,0,0,.6); opacity: 0; transition: opacity var(--fade); }
+  #meta { width: 40vw; display: flex; flex-direction: column; gap: 1.6vh; }
+  /* progress bar: thin, low-brightness */
+  #progress { margin-top: 2.4vh; width: 100%; }
+  #bar { height: .5vh; min-height: 4px; border-radius: 1vh; background: rgba(255,255,255,.12); overflow: hidden; }
+  #fill { height: 100%; width: 0; border-radius: 1vh; background: rgba(215,215,215,.55); transition: width .25s linear; }
+  #times { display: flex; justify-content: space-between; margin-top: 1vh; font-size: 1.9vh; opacity: .5;
+    font-variant-numeric: tabular-nums; }
+  body.swap #progress { direction: ltr; }
+  /* short on-screen feedback for controller / keyboard input */
+  #toast { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); padding: 1.4vh 2.6vh; border-radius: 1.6vh;
+    background: rgba(255,255,255,.08); font-size: 3vh; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.show { opacity: .8; }
+  #title { font-size: 5.6vh; font-weight: 700; line-height: 1.1;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #artist { font-size: 3.2vh; font-weight: 500; opacity: .78; }
+  #album { font-size: 2.3vh; opacity: .5; }
+  #state { font-size: 2vh; letter-spacing: .3em; text-transform: uppercase; opacity: .45; margin-top: 1vh; }
+  body.dim #stage, body.dim #bg { opacity: .22 !important; }
+  body.black #stage, body.black #bg { opacity: 0 !important; }
+  #login { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
+    flex-direction: column; gap: 2vh; animation: drift 480s ease-in-out infinite alternate; }
+  #login h1 { font-size: 4.4vh; margin: 0; }
+  #login p { font-size: 2.4vh; opacity: .7; margin: 0; max-width: 60vw; }
+  body.login #login { display: flex; }
+  body.login #stage, body.login #bg { display: none; }
+</style>
+</head>
+<body class="black">
+<img id="bg" alt="">
+<div id="shade"></div>
+<div id="stage">
+  <img id="cover" alt="">
+  <div id="meta">
+    <div id="title"></div>
+    <div id="artist"></div>
+    <div id="album"></div>
+    <div id="state"></div>
+    <div id="progress">
+      <div id="bar"><div id="fill"></div></div>
+      <div id="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="login">
+  <h1>Couch OS: einmalig anmelden</h1>
+  <p>Gleich öffnet sich die Home-Assistant-Anmeldung. Melde dich mit der Tastatur an. Danach erscheint hier, was gerade läuft.</p>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  const DIM_AFTER = 120, BLACK_AFTER = 300;   // seconds without playback
+  let lastPic = null, lastPlayAt = 0, loginTimer = null;
+
+  function mode(m) {
+    const b = document.body.classList;
+    ['login', 'dim', 'black'].forEach(c => b.toggle(c, c === m));
+  }
+
+  // OLED: swap cover/text sides every 15 minutes with a soft fade
+  setInterval(() => {
+    document.body.classList.add('fading');
+    setTimeout(() => { document.body.classList.toggle('swap'); document.body.classList.remove('fading'); }, 2200);
+  }, 15 * 60 * 1000);
+
+  function setCover(url) {
+    const img = new Image();
+    img.onload = () => {
+      $('cover').style.opacity = 0; $('bg').style.opacity = 0;
+      setTimeout(() => { $('cover').src = url; $('bg').src = url; $('cover').style.opacity = 1; $('bg').style.opacity = 1; }, 400);
+    };
+    img.src = url;
+  }
+
+  async function tick() {
+    let d;
+    try { d = await (await fetch('/state', { cache: 'no-store' })).json(); } catch (e) { return; }
+    if (!d.authed) {
+      mode('login');
+      if (!loginTimer) loginTimer = setTimeout(() => location.href = '/auth/start', 4000);
+      return;
+    }
+    const s = d.state;
+    if (!s || !s.attributes) { mode('black'); return; }
+    const a = s.attributes, playing = s.state === 'playing' && a.source === d.device;
+    if (playing) lastPlayAt = Date.now();
+
+    if (a.entity_picture && a.entity_picture !== lastPic) {
+      lastPic = a.entity_picture;
+      setCover('/cover?k=' + encodeURIComponent(lastPic));
+    }
+    $('title').textContent = a.media_title || '';
+    $('artist').textContent = a.media_artist || '';
+    $('album').textContent = a.media_album_name || '';
+    $('state').textContent = playing ? '' : 'Pausiert';
+    // HA timestamps are on HA's clock; shift them onto this PC's clock if the two differ noticeably
+    const skew = Math.abs(d.skew || 0) > 2000 ? d.skew : 0;
+    const title = a.media_title || '';
+    if (title !== track.title) shown = 0;              // new song: allow the bar to start over
+    track = {
+      title,
+      pos: Number(a.media_position) || 0,
+      at: a.media_position_updated_at ? Date.parse(a.media_position_updated_at) - skew : Date.now(),
+      dur: Number(a.media_duration) || 0,
+      playing
+    };
+
+    const idle = (Date.now() - lastPlayAt) / 1000;
+    if (!lastPlayAt || idle >= BLACK_AFTER) mode('black');
+    else if (idle >= DIM_AFTER) mode('dim');
+    else mode('');
+  }
+  // ---- progress bar (interpolated between HA updates) ----
+  let track = { title: null, pos: 0, at: Date.now(), dur: 0, playing: false };
+  let shown = 0;   // last displayed position; small backwards corrections are ignored so the bar never twitches
+  const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  setInterval(() => {
+    if (!track.dur) { $('progress').style.visibility = 'hidden'; return; }
+    $('progress').style.visibility = 'visible';
+    let p = track.pos + (track.playing ? (Date.now() - track.at) / 1000 : 0);
+    p = Math.max(0, Math.min(p, track.dur));
+    if (p < shown && shown - p < 1.5) p = shown;   // ignore jitter < 1.5 s backwards
+    shown = p;
+    $('fill').style.width = (100 * p / track.dur) + '%';
+    $('pos').textContent = fmt(p);
+    $('dur').textContent = '-' + fmt(track.dur - p);
+  }, 250);
+
+  // ---- controls: Xbox controller + keyboard ----
+  const LABEL = { playpause: '⏯', next: '⏭', prev: '⏮', volup: '🔊 +', voldown: '🔉 −' };
+  let toastTimer = null, busy = false;
+  function toast(t) {
+    $('toast').textContent = t; $('toast').classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1200);
+  }
+  async function cmd(a) {
+    if (busy && a !== 'volup' && a !== 'voldown') return;
+    toast(LABEL[a]);
+    lastPlayAt = Date.now();            // wake the screen from dim/black on any input
+    if (a === 'playpause') track.playing = !track.playing;
+    busy = true;
+    try { await fetch('/cmd?a=' + a, { cache: 'no-store' }); } catch (e) {}
+    busy = false;
+    tick();
+  }
+  function leave() { toast('✕'); fetch('/close', { cache: 'no-store' }).catch(() => {}); }
+  document.addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); leave(); return; }
+    const a = (k === ' ' || k === 'Enter' || k === 'k') ? 'playpause'
+            : k === 'ArrowRight' ? 'next' : k === 'ArrowLeft' ? 'prev'
+            : k === 'ArrowUp' ? 'volup' : k === 'ArrowDown' ? 'voldown' : null;
+    if (a) { e.preventDefault(); cmd(a); }
+  });
+  // Standard gamepad mapping: 0 A, 4 LB, 5 RB, 12 up, 13 down, 14 left, 15 right
+  const PAD = { 0: 'playpause', 4: 'prev', 5: 'next', 14: 'prev', 15: 'next', 12: 'volup', 13: 'voldown' };
+  let prevButtons = [];
+  (function pad() {
+    const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g);
+    if (gp) {
+      gp.buttons.forEach((b, i) => {
+        if (!b.pressed || prevButtons[i]) return;
+        if (i === 1) leave();            // B = leave the screen
+        else if (PAD[i]) cmd(PAD[i]);
+      });
+      prevButtons = gp.buttons.map(b => b.pressed);
+    }
+    requestAnimationFrame(pad);
+  })();
+
+  tick();
+  setInterval(tick, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "alias": "Couch OS",
+  "description": "Made by the Couch OS setup. TV on and over to the Couch OS PC.",
+  "icon": "mdi:sofa",
+  "mode": "restart",
+  "sequence": [
+    {
+      "if": [
+        {
+          "condition": "not",
+          "conditions": [
+            {
+              "condition": "state",
+              "entity_id": "{{TV}}",
+              "state": [
+                "on",
+                "playing",
+                "paused",
+                "idle",
+                "buffering"
+              ]
+            }
+          ]
+        }
+      ],
+      "then": [
+        {
+          "action": "media_player.turn_on",
+          "target": {
+            "entity_id": "{{TV}}"
+          }
+        },
+        {
+          "wait_template": "{{ states('{{TV}}') in ['on','playing','paused','idle','buffering'] }}",
+          "timeout": "00:00:40",
+          "continue_on_timeout": false
+        },
+        {
+          "delay": "00:00:04"
+        }
+      ]
+    },
+    {
+      "action": "media_player.select_source",
+      "target": {
+        "entity_id": "{{TV}}"
+      },
+      "data": {
+        "source": "{{INPUT}}"
+      }
+    }
+  ]
+}

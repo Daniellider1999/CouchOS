@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Couch OS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="licht.css">
+<link rel="stylesheet" href="pads.css">
+</head>
+<body>
+<canvas id="wp" width="640" height="360"></canvas>
+<!-- Saga: scene wallpapers and own pictures/videos (ui/scenes.js), 1920x1080 scaled up -->
+<canvas id="scene" width="1920" height="1080"></canvas>
+<!-- wallpaper per tile: the previous wallpaper frozen here and faded out over the new one (app.js setWp) -->
+<canvas id="wpfade" width="1920" height="1080"></canvas>
+<!-- style Lichtspiel (ui/licht.js): own pictures and videos shown directly, plus a flat tint -->
+<div id="wv" hidden></div><div id="wv-grade"></div>
+<!-- rain on glass (ui/fx.js): drops refracting the wallpaper while it rains outside -->
+<canvas id="rainglass" width="960" height="540"></canvas>
+<div id="ui">
+  <div id="li-shade"><i></i><i></i><i></i></div>
+  <div id="li" hidden><div id="li-slide"><div id="li-apps"></div><div id="li-more"></div></div><div id="li-new"></div><div id="li-hero"></div><div id="li-warn"></div><div id="li-foot"></div></div>
+  <!-- Anime tile focused: banner of the newest ready show behind the hero, fading into the sky -->
+  <div id="abd"><img id="abd-img" alt=""></div>
+  <div id="status" class="drift"></div>
+  <div id="clock" class="drift d2"><b id="time">--:--</b><span id="date"></span></div>
+  <section id="hero">
+    <div id="h-scene"></div>
+    <div id="h-name"></div>
+    <div id="h-line"></div>
+    <div id="h-live"></div>
+    <div id="hints" class="drift d4">
+      <span><i>A</i><b data-t="hOpen">Öffnen</b></span><span><i>B</i><b data-t="hBack">Zurück</b></span><span><i>≡</i><b data-t="hMenu">Anpassen</b></span>
+    </div>
+  </section>
+  <aside id="mini" class="drift d3" hidden>
+    <img id="mini-cover" alt="">
+    <div id="mini-meta">
+      <div id="mini-kicker" data-t="miniKick">Läuft gerade</div>
+      <div id="mini-title"></div>
+      <div id="mini-artist"></div>
+      <div id="mini-bar"><div id="mini-fill"></div></div>
+    </div>
+    <div id="mini-hint"><i>Y</i><b data-t="miniFull">Vollbild</b></div>
+  </aside>
+  <!-- Anime tile focused: next episodes that are ready on disk (Seanime continue-watching) -->
+  <section id="ashelf" class="drift d3" hidden><div id="as-head"><div id="as-kick" data-t="asKick">Bereit zum Weiterschauen</div><div id="as-hint"></div></div><div id="as-row"></div><div id="as-air" hidden></div></section>
+  <nav id="dock"></nav>
+</div>
+<div id="np" hidden>
+  <img id="np-bg" alt="">
+  <!-- audio-reactive background + spectrum halo around the cover (ui/fx.js, bands from the launcher's loopback capture) -->
+  <canvas id="np-viz" width="960" height="540"></canvas>
+  <div id="np-shade"></div>
+  <div id="np-stage">
+    <img id="np-cover" alt="">
+    <div id="np-meta">
+      <div id="np-kicker" data-t="npKick">Läuft gerade · Spotify</div>
+      <div id="np-title"></div>
+      <div id="np-artist"></div>
+      <div id="np-album"></div>
+      <div id="np-by" hidden></div>
+      <div id="np-state"></div>
+      <div id="np-prog"><div id="np-bar"><div id="np-fill"></div></div><div id="np-times"><span id="np-pos">0:00</span><span id="np-dur">0:00</span></div></div>
+      <div id="np-hints"><span><i>A</i>Play/Pause</span><span><i>←→</i><b data-t="npTitle">Titel</b></span><span><i>↑↓</i><b data-t="npVol">Lautstärke</b></span><span><i>Y</i><b data-t="npLyrics">Liedtext</b></span><span><i>X</i><b data-t="npJam">Jam</b></span><span><i>⧉</i><b data-t="npLook">Look</b></span><span><i>B</i><b data-t="hBack">Zurück</b></span></div>
+    </div>
+    <div id="np-lyr"><div id="np-lyr-in"></div></div>
+  </div>
+  <!-- Spotify Jam: QR code to join (X toggles it), who is in the Jam (app.js jamKey / jamPoll, tools/jam.ps1) -->
+  <aside id="np-jam" hidden><canvas id="nj-qr" width="600" height="600"></canvas>
+    <div id="nj-txt"><div id="nj-t"></div><div id="nj-sub"></div><div id="nj-ppl"></div><div id="nj-near"></div><div id="nj-close" class="nj-h"></div></div></aside>
+  <aside id="np-jamchip" hidden></aside>
+</div>
+<!-- Anime library + notifications (ui/library.js): posters on shelves, a show's episodes, new downloads and air times -->
+<div id="alib" hidden>
+  <img id="al-bg" alt="">
+  <div id="al-shade"></div>
+  <header id="al-head"><div id="al-tabs"></div></header>
+  <main id="al-body"></main>
+  <footer id="al-foot" class="sh-f"></footer>
+</div>
+<!-- overlay over a running app / game stream (Xbox button): frozen snapshot behind a quick menu -->
+<div id="ov" hidden>
+  <img id="ov-bg" alt="">
+  <div id="ov-shade"></div>
+  <aside id="ov-panel">
+    <div id="ov-head"><div id="ov-icon"></div><div><div id="ov-kick"></div><div id="ov-name"></div></div></div>
+    <div id="ov-list"></div>
+    <div class="sh-f" id="ov-foot"></div>
+  </aside>
+  <div id="ov-clock"></div>
+</div>
+<!-- intro when the TV switches to the Couch UI -->
+<div id="intro" hidden><div id="intro-glow"></div><div id="intro-mark"></div><div id="intro-line"></div></div>
+<!-- controller screen (ui/pads.js): above the quick menu and the settings -->
+<div id="pads" hidden></div>
+<div id="sheet" hidden></div>
+<div id="osk" hidden></div>
+<div id="launch" hidden></div>
+<div id="idle">
+  <div id="aura"><i></i><i></i><i></i></div>
+  <div id="iclock">
+    <div id="ic-time"></div>
+    <div id="ic-bar"><i></i></div>
+    <div id="ic-date"></div>
+    <div id="ic-line"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="error"></div>
+<script src="qrcode.js"></script>
+<script src="scenes.js"></script>
+<script src="fx.js"></script>
+<script src="licht.js"></script>
+<script src="app.js"></script>
+<script src="pads.js"></script>
+<script src="library.js"></script>
+<script src="download.js"></script>
+<script src="hub.js"></script>
+<script src="calendar.js"></script>
+<script src="lianime.js"></script>
+</body>
+</html>

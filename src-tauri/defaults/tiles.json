@@ -1,0 +1,198 @@
+{
+  "greeting": "",
+  "nowplaying": "http://localhost:8099",
+  "tiles": [
+    {
+      "id": "gaming",
+      "name": "Gaming",
+      "line": "{{PC_APP}}, gestreamt von {{PC_NAME_DE}}",
+      "icon": "gaming",
+      "type": "ha_script",
+      "script": "{{S_GAMING}}",
+      "fast": "stream",
+      "watch": {
+        "process": "Moonlight.exe",
+        "cmdline": " stream "
+      },
+      "timeout": 150,
+      "fallback": {
+        "wol": "{{PC_MAC}}",
+        "wait_port": "{{PC_ADDR}}:47989",
+        "path": "{{MOONLIGHT}}",
+        "args": [
+          "stream",
+          "{{PC_HOST}}",
+          "{{PC_APP}}",
+          "--display-mode",
+          "borderless",
+          "--quit-after",
+          "--keep-awake",
+          "--no-audio-on-host"
+        ]
+      },
+      "en": {
+        "name": "Gaming",
+        "line": "{{PC_APP}}, streamed from {{PC_NAME_EN}}"
+      }
+    },
+    {
+      "id": "anime",
+      "name": "Anime",
+      "line": "Entdecken, Liste und Sammlung, Seanime als Option",
+      "icon": "anime",
+      "type": "web_app",
+      "view": "anime",
+      "url": "{{SEANIME}}",
+      "pad_keys": true,
+      "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-WindowStyle",
+        "Hidden",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{TOOLS}}\\anime-prep.ps1"
+      ],
+      "ready_port": "{{SEANIME_PORT}}",
+      "prep_dir": "{{SORT_DIR}}",
+      "background": {
+        "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-WindowStyle",
+          "Hidden",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "{{TOOLS}}\\seanime-sync.ps1"
+        ]
+      },
+      "live": "MPV · B schließt",
+      "en": {
+        "name": "Anime",
+        "line": "Discover, list and collection, Seanime on the side",
+        "live": "MPV · B closes"
+      }
+    },
+    {
+      "id": "musik",
+      "name": "Musik",
+      "line": "Spotify und „Läuft gerade“ im Launcher",
+      "icon": "musik",
+      "type": "ha_script",
+      "script": "{{S_MUSIC}}",
+      "fast": "spotify",
+      "view": "nowplaying",
+      "fallback": {
+        "path": "C:\\Windows\\explorer.exe",
+        "args": [
+          "spotify:"
+        ]
+      },
+      "en": {
+        "name": "Music",
+        "line": "Spotify and “Now playing” in the launcher"
+      }
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "line": "YouTube für den Fernseher: Controller, Tastatur oder Handy",
+      "icon": "youtube",
+      "type": "local_app",
+      "path": "{{VACUUMTUBE}}",
+      "args": [
+        "--fullscreen"
+      ],
+      "watch": {
+        "process": "VacuumTube.exe",
+        "cmdline": ""
+      },
+      "live": "VacuumTube · Handy koppelbar",
+      "en": {
+        "name": "YouTube",
+        "line": "YouTube for the TV: controller, keyboard or phone",
+        "live": "VacuumTube · phone pairing"
+      }
+    },
+    {
+      "id": "youtube@web",
+      "name": "YouTube",
+      "line": "YouTube im Browser",
+      "icon": "youtube",
+      "type": "web_app",
+      "url": "https://www.youtube.com",
+      "en": {
+        "name": "YouTube",
+        "line": "YouTube in the browser"
+      }
+    },
+    {
+      "id": "prime",
+      "name": "Prime Video",
+      "line": "Filme und Serien in der TV-App, mit dem Controller bedient",
+      "icon": "prime",
+      "type": "tv_app",
+      "source": "Prime Video",
+      "live": "TV-App · 4K · Xbox-Taste zurück",
+      "en": {
+        "name": "Prime Video",
+        "line": "Movies and series in the TV app, driven by the controller",
+        "live": "TV app · 4K · Xbox button returns"
+      }
+    },
+    {
+      "id": "prime@web",
+      "name": "Prime Video",
+      "line": "Filme und Serien im Browser",
+      "icon": "prime",
+      "type": "web_app",
+      "url": "https://www.primevideo.com",
+      "en": {
+        "name": "Prime Video",
+        "line": "Movies and series in the browser"
+      }
+    },
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "line": "Filme und Serien direkt in Couch OS, mit dem Controller",
+      "icon": "netflix",
+      "type": "inapp",
+      "url": "https://www.netflix.com/browse",
+      "browser": "edge",
+      "live": "In Couch OS",
+      "en": {
+        "name": "Netflix",
+        "line": "Movies and series inside Couch OS, by controller",
+        "live": "Inside Couch OS"
+      }
+    },
+    {
+      "id": "moonlight",
+      "name": "Moonlight",
+      "line": "Weitere Apps von {{PC_NAME_DE}} streamen",
+      "icon": "moonlight",
+      "type": "local_app",
+      "path": "{{MOONLIGHT}}",
+      "args": [],
+      "en": {
+        "name": "Moonlight",
+        "line": "Stream more apps from {{PC_NAME_EN}}"
+      }
+    },
+    {
+      "id": "livetv",
+      "name": "Live-TV",
+      "line": "Pluto TV im Browser, B schließt",
+      "icon": "tv",
+      "type": "web_app",
+      "url": "https://pluto.tv",
+      "en": {
+        "name": "Live TV",
+        "line": "Pluto TV in the browser, B closes"
+      }
+    }
+  ]
+}

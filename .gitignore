@@ -1,0 +1,14 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+smoke/
+
+# your own home: never part of the repository
+setup.json
+tiles.json
+!src-tauri/defaults/tiles.json
+*.bak
+*.log
+*.bin
+*token*.txt
+dev/shot.jpg

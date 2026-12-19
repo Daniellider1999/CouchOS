@@ -1,0 +1,54 @@
+/* Controller screen (2026-12-19). Sizes in vw so it looks the same in every style; smallest text 24 px at 1080p.
+   Generated from units of 10 px at 1080p. One lit thing at a time, the rest dark (OLED). */
+#pads { position: fixed; inset: 0; z-index: 39; background: #0a0908; color: #d2cec6; font: 500 1.3542vw/1.35 "Mona Sans", "Segoe UI", sans-serif; --on: color-mix(in oklab, rgb(var(--acc)) 78%, #e9e4da); --mut: #a8a39a; }
+#pads[hidden] { display: none; }
+#pads::before { content: ""; position: absolute; inset: 0; background: radial-gradient(62.5vw 31.25vw at 50% 40%, rgba(var(--acc), .13), #0000); }
+#pads .shift { position: absolute; inset: 0; translate: var(--ox, 0) var(--oy, 0); }
+#pads .fresh { animation: pdin .18s cubic-bezier(.23,1,.32,1); } @keyframes pdin { from { opacity: 0; transform: scale(.985); } }
+#pads h1, #pads h3, #pads p { margin: 0; }
+#pads h1 { position: absolute; left: 5vw; top: 3.6458vw; font: 700 3.75vw/1 "Mona Sans", "Segoe UI", sans-serif; font-stretch: 88%; letter-spacing: -.018em; }
+#pads .ps { position: absolute; left: 5.1042vw; right: 5vw; top: 8.125vw; font-size: 1.4583vw; color: var(--mut); }
+#pads .ps.warn, #pads .ps.ok { color: var(--on); }
+#pads .ps.run::after { content: ""; display: inline-block; width: 0.7292vw; height: 0.7292vw; margin-left: 0.7292vw; border-radius: 50%; background: rgb(var(--acc)); animation: pdpulse 1.1s ease-in-out infinite alternate; }
+@keyframes pdpulse { from { opacity: .25; transform: scale(.7); } }
+#pads .pa { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; display: block; }
+
+#pads .pg { position: absolute; left: 5vw; right: 5vw; top: 12.1875vw; height: 26.0417vw; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 0.8333vw; }
+#pads .pc { border-radius: 1.0417vw; background: rgba(var(--acc), .13); padding: 1.25vw; display: flex; flex-direction: column; min-width: 0; transition: transform .14s cubic-bezier(.23,1,.32,1); }
+#pads .pc .pa { flex: 1; min-height: 0; width: 100%; color: rgb(var(--acc)); padding: 0.8333vw 1.0417vw; box-sizing: border-box; }
+#pads .pc .p { stroke: currentColor; }
+#pads .pc h3 { font: 600 1.7708vw/1.2 "Mona Sans", "Segoe UI", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pads .pc p { font-size: 1.25vw; color: var(--mut); min-height: 1.35em; }
+#pads .pn { display: flex; justify-content: space-between; align-items: center; min-height: 2.2917vw; } #pads .pn b { font: 700 2.2917vw/1 "Mona Sans", "Segoe UI", sans-serif; }
+#pads .pl { display: flex; gap: 0.4167vw; } #pads .pl u { width: 0.625vw; height: 0.625vw; border-radius: 0.1562vw; background: #ffffff24; } #pads .pl .on { background: rgb(var(--acc)); }
+#pads .pb { display: flex; align-items: center; gap: 0.625vw; margin-top: 0.7292vw; font-size: 1.3542vw; font-weight: 600; min-height: 1.8229vw; white-space: nowrap; }
+#pads .pb em { position: relative; width: 2.7083vw; height: 1.3542vw; border: 0.1302vw solid currentColor; border-radius: 0.3646vw; padding: 0.1562vw; box-sizing: border-box; } #pads .pb em::after { content: ""; position: absolute; right: -0.4167vw; top: 0.2865vw; width: 0.2083vw; height: 0.5208vw; border-radius: 0.1042vw; background: currentColor; }
+#pads .pb u { display: block; height: 100%; border-radius: 0.1302vw; background: currentColor; }
+#pads .pb.low { color: #e58a5e; }
+#pads .free { background: none; box-shadow: inset 0 0 0 0.1042vw #ffffff1c; } #pads .free .pa { color: #ffffff30; } #pads .free h3 { color: var(--mut); padding-bottom: 4.2708vw; }
+#pads .pc.f, #pads .pbtn.f { background: var(--on); color: #12110f; transform: scale(1.025); }
+#pads .pc.f :is(.pa, p) { color: #12110f; } #pads .pc.f .pl u { background: #00000030; } #pads .pc.f .pl .on { background: #12110f; } #pads .pc.f .low { color: #7a2408; }
+
+#pads .pk { position: absolute; left: 5vw; right: 5vw; top: 40.625vw; display: flex; align-items: center; gap: 1.6667vw; }
+#pads .pr0 { display: flex; gap: 0.8333vw; min-width: 0; flex: none; }
+#pads .pbtn { display: flex; align-items: center; gap: 1.0417vw; min-height: 5vw; box-sizing: border-box; padding: 0.7292vw 1.6667vw; border-radius: 1.0417vw; background: rgba(var(--acc), .17); font-size: 1.5625vw; font-weight: 600; white-space: nowrap; transition: transform .14s cubic-bezier(.23,1,.32,1); }
+#pads .pbtn .pa { width: 4.1667vw; color: rgb(var(--acc)); } #pads .pbtn .pa .p { stroke: currentColor; } #pads .pbtn small { display: block; font-size: 1.25vw; font-weight: 500; color: var(--mut); }
+#pads .pbtn.f :is(.pa, small) { color: #12110f; }
+#pads .pq { flex: 1; min-width: 0; } #pads .pq b { display: block; font-size: 1.7708vw; } #pads .pq span { font-size: 1.3542vw; color: var(--mut); }
+
+#pads .pw { position: absolute; left: 5vw; right: 5vw; top: 13.0208vw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8333vw; }
+#pads .ph { border-radius: 1.0417vw; background: rgba(var(--acc), .13); padding: 1.5625vw 1.6667vw; min-height: 34.375vw; box-sizing: border-box; display: flex; flex-direction: column; }
+#pads .ph .pa { height: 13.0208vw; width: 100%; color: #d2cec6b0; margin-bottom: 1.25vw; } #pads .ph h3 { font: 600 2.0833vw/1.2 "Mona Sans", "Segoe UI", sans-serif; margin-bottom: 0.625vw; }
+#pads .ph p { font-size: 1.4583vw; } #pads .ph small { margin-top: auto; padding-top: 0.8333vw; font-size: 1.25vw; color: var(--mut); }
+#pads .ph .p { stroke: rgb(var(--acc)); fill: rgb(var(--acc)); stroke-width: 5; animation: pdhold 1.1s ease-in-out infinite alternate; } @keyframes pdhold { from { opacity: .35; } }
+#pads .pw.one { grid-template-columns: 57.2917vw; } #pads .pw.one .ph { min-height: 0; padding: 2.0833vw 2.6042vw; } #pads .pw.one .pa { height: 16.6667vw; }
+#pads .pf { position: absolute; right: 5vw; bottom: 2.0833vw; display: flex; gap: 1.875vw; font-size: 1.25vw; color: var(--mut); } #pads .pf span { display: flex; align-items: center; gap: 0.625vw; } #pads .pf b { font-weight: 500; }
+#pads .pf i { font: 600 1.25vw/1 "Mona Sans", "Segoe UI", sans-serif; min-width: 2.0833vw; height: 2.0833vw; padding: 0 0.5208vw; box-sizing: border-box; border-radius: 1.0417vw; border: 0.1042vw solid rgba(var(--acc), .6); color: var(--on); display: grid; place-items: center; }
+.li-calm #pads * { animation: none !important; transition: none !important; }
+body.pd-on #toast { visibility: hidden; }
+
+/* quick menu with every row (game + music + controllers) */
+#ov-list .sh-row { flex-shrink: 0; } #ov-list .ov-apps small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ov-list.many .sh-row:not(.on, .ov-vol, .ov-music, .ov-apps) small { display: none; }
+html.licht #ov-list.many .sh-row { min-height: 3.5417vw; padding-top: 0.3646vw; padding-bottom: 0.3646vw; }
+html:not(.licht) #ov-list.many .sh-row { padding-top: 0.3906vw; padding-bottom: 0.3906vw; margin: 0; }

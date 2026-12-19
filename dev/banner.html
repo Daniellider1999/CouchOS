@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css">
+<!-- source of docs/readme/banner.webp: node dev/serve.mjs, open /dev/banner.html at 1760x880 -->
+<style>
+body{margin:0;width:1760px;height:880px;overflow:hidden;position:relative;background:#16110c;font-family:"Mona Sans";color:#eee6da}
+canvas{position:absolute;inset:0;width:1760px;height:990px;top:-60px}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,#0b0a09d9,#0b0a0966 45%,#0b0a0900 70%)}
+.t{position:absolute;left:96px;top:250px;width:640px}
+h1{margin:0;font-size:132px;line-height:1;font-weight:700;letter-spacing:-.045em}
+p{margin:30px 0 0;font-size:35px;line-height:1.35;color:#d9cfc0}
+.tv{position:absolute;left:790px;top:175px;width:890px;border-radius:18px;background:#050505;padding:12px;box-shadow:0 60px 120px #000a}
+.tv img{display:block;width:100%;border-radius:8px}
+</style><canvas id="c"></canvas><div class="shade"></div>
+<div class="t"><h1>Couch OS</h1><p>A home screen for the PC on your TV. Made for a controller and a sofa.</p></div>
+<div class="tv"><img src="/dev/shot.jpg" alt=""></div>
+<script src="/scenes.js"></script><script>Scenes.init(document.getElementById('c'));const e={date:new Date(),tod:'dusk',wx:'partly',scene:'meadow'};for(let i=0;i<60;i++)Scenes.render(20+i/30,e)</script>

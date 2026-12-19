@@ -1,0 +1,26 @@
+/* Couch OS TV navigation: a focus frame that is visible from the couch */
+#couch-ring {
+  position: fixed; left: 0; top: 0; width: 0; height: 0;
+  border: 4px solid #8ab4ff;
+  border-radius: 14px;
+  box-shadow: 0 0 0 6px rgba(138, 180, 255, 0.25), 0 0 28px rgba(138, 180, 255, 0.45);
+  pointer-events: none;
+  z-index: 2147483647;
+  opacity: 0;
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.14s, height 0.14s, opacity 0.2s;
+}
+.couch-focus { outline: none !important; }
+/* help line (2026-11-18): controls of the device used last, shown for a few seconds when it changes */
+#couch-help {
+  position: fixed; right: 2.2vw; bottom: 2.2vw; display: flex; gap: 1.4vw; align-items: center;
+  padding: .7vw 1.2vw; border-radius: 1vw; background: rgba(12, 14, 20, .82); color: #e8ecf4;
+  font: 500 max(13px, .95vw) system-ui, "Segoe UI", sans-serif; box-shadow: 0 6px 28px rgba(0, 0, 0, .45);
+  pointer-events: none; z-index: 2147483646; opacity: 0; transform: translateY(8px);
+  transition: opacity .3s, transform .3s;
+}
+#couch-help.on { opacity: 1; transform: none; }
+#couch-help i {
+  font-style: normal; display: inline-grid; place-items: center; min-width: 1.6vw; height: 1.6vw; padding: 0 .4vw;
+  margin-right: .45vw; border: 2px solid #8ab4ff; color: #8ab4ff; border-radius: 1vw; font-weight: 700;
+}
+html[data-couch-input="kbd"] #couch-help i { border-radius: .35vw; }

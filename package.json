@@ -1,0 +1,13 @@
+{
+  "name": "couchos",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "scripts": {
+    "demo": "node dev/serve.mjs",
+    "tauri": "tauri",
+    "build": "tauri build",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": { "@tauri-apps/cli": "^2" }
+}
