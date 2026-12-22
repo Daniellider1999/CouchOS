@@ -529,7 +529,8 @@ function stills() {
   stillsT = setTimeout(async () => {
     const names = [...new Set([null, ...tiles].map(t => mediaName(wpFor(t))).filter(Boolean))], keep = new Set();
     for (const n of names) { if (!licht()) return; const c = copies[n]; keep.add(VIDEO_RE.test(n) ? c && c.pic ? 'play\\' + c.pic : '' : n); await pic(n); }
-    if (wallUsed()) await wallStill();
+    const wn = wallNames(); for (const n of wn) await wallStill(n);
+    for (const [n, e] of [...wallPics]) if (!wn.includes(n) && !e.then && n !== wallName && 'draw:' + n !== curWp) { wallPics.delete(n); if (e.close) e.close(); }
     if (wpMediaName) keep.add(VIDEO_RE.test(wpMediaName) ? 'play\\' + ((copies[wpMediaName] || {}).pic || '') : wpMediaName);
     for (const [f, e] of [...pics]) if (!keep.has(f) && e.b) { pics.delete(f); e.b.close(); }
   }, 120);
@@ -598,48 +599,68 @@ function show(m, fade) {
   if (film) liveT = setTimeout(() => film0(name, g), LIVE_MS);
   else if (pic(name).b === undefined) e.then(b => { if (!b && g === gen) { toast(tx('imgBad', name), 4000); } });
 }
-// ---------- drawn wallpapers (ui/wanderer.js, 2026-12-22): the same rule as for films. A still at once, the living scene
-// when the focus rests. The scene is prepared once, in the background, and only draws while it can be seen. When it is
-// left, its last picture becomes the still, so coming back goes on exactly there.
-let wall = null, wallP = null, wallC = null, wallOn = false, wallT = 0, wallPic = null, wallSnap = false;
-const wallUsed = () => [null, ...tiles].some(t => wpFor(t).startsWith('draw:'));
-function wallStill() { if (!wallPic) wallPic = fetch('wanderer.jpg').then(r => r.blob()).then(createImageBitmap).then(b => (wallPic = b)).catch(() => (wallPic = null)); return wallPic; }
-function makeWall() {
-  if (wallP) return wallP;
-  setup(); const c = wallC = document.createElement('canvas'); vid.after(c);
-  c.addEventListener('webglcontextlost', () => { if (c === wallC) { invoke('ui_log', { msg: 'wallpaper wanderer: graphics reset, starting again' }).catch(() => {}); dropWall(); if (curWp.startsWith('draw:')) { const m = curWp; curWp = ''; setTimeout(() => { if (!curWp) show(m, false); }, 2000); } } });
-  const p = wallP = new Promise((ok, no) => {
-    let w = null, up = false; const go = () => { if (w && up) { w.stop(); if (c !== wallC) { w.destroy(); return no('gone'); } wall = w; invoke('ui_log', { msg: 'wallpaper wanderer: ready' }).catch(() => {}); ok(w); } };
-    Wanderer(c, { height: prefs.wallH || 1440, quality: .5, speed: wpSpeed(), onready: () => { up = true; setTimeout(go); }, onsize: h => { prefs.wallH = h; savePrefs(); invoke('ui_log', { msg: `wallpaper wanderer: pictures came late, ${h} lines from now on` }).catch(() => {}); } })
-      .then(x => { if (!x) throw 'no WebGL2'; w = x; w.start(); go(); }).catch(no);
+// ---------- drawn wallpapers (2026-12-22): the same rule as for films. A still at once, the living scene when the focus
+// rests. Two engines, each with its own canvas: Wanderer (ui/wanderer.js, 3D) and Walls (ui/walls.js, ten scenes from light
+// layers). A scene is prepared in the background and only draws while it can be seen. When it is left, its last picture
+// becomes its still, so coming back goes on exactly there.
+const ENG = { wanderer: {}, walls: {} }, engOf = n => ENG[n === 'wanderer' ? n : 'walls'], wallPics = new Map(), wallTried = new Set();
+let wall = null, wallC = null, wallName = '', wallOn = false, wallT = 0;      // the one on screen (or on its way out)
+const wallLog = msg => invoke('ui_log', { msg: 'wallpaper ' + msg }).catch(() => {});
+const wallNames = () => [...new Set([null, ...tiles].map(t => wpFor(t)).filter(m => m.startsWith('draw:')).map(m => m.slice(5)))];
+function wallStill(n) {                              // picture, or the promise of one
+  let e = wallPics.get(n); if (!e) { e = fetch(n === 'wanderer' ? 'wanderer.jpg' : `walls/${n}.jpg`).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(createImageBitmap).then(b => { if (wallPics.get(n) === e) wallPics.set(n, b); return b; }).catch(() => { if (wallPics.get(n) === e) wallPics.delete(n); return null; }); wallPics.set(n, e); }
+  return e;
+}
+function engine(n) {
+  const e = engOf(n), kind = e === ENG.walls ? 'walls' : 'wanderer'; if (e.p) return e.p;
+  setup(); const c = e.c = document.createElement('canvas'), key = kind === 'walls' ? 'wallsH' : 'wallH'; c.style.visibility = 'hidden'; vid.after(c);
+  c.addEventListener('webglcontextlost', () => { if (c !== e.c) return; wallLog(kind + ': graphics reset, starting again'); dropWall(e); if (curWp.startsWith('draw:') && engOf(curWp.slice(5)) === e) { const m = curWp; curWp = ''; setTimeout(() => { if (!curWp) show(m, false); }, 2000); } });
+  const opt = { height: prefs[key] || 1440, quality: .5, speed: wpSpeed(), onsize: h => { prefs[key] = h; savePrefs(); wallLog(`${kind}: pictures came late, ${h} lines from now on`); } };
+  const p = e.p = new Promise((ok, no) => {
+    let w = null, up = kind === 'walls'; const go = () => { if (w && up) { w.stop(); if (c !== e.c) { w.destroy(); return no('gone'); } e.w = w; wallLog(kind + ': ready'); ok(w); } };
+    opt.onready = () => { up = true; setTimeout(go); };
+    (kind === 'walls' ? Walls : Wanderer)(c, opt).then(x => { if (!x) throw 'no WebGL2'; w = x; if (!up) w.start(); go(); }).catch(no);
   });
-  p.catch(e => { if (e !== 'gone') invoke('ui_log', { msg: 'wallpaper wanderer: ' + (e.message || e) }).catch(() => {}); });
+  p.catch(x => { if (x !== 'gone') wallLog(`${kind}: ${x.message || x}`); });
   return p;
 }
-function dropWall() { const w = wall, c = wallC; clearTimeout(wallT); wall = wallP = wallC = null; wallOn = false; if (w) w.destroy(); if (c) c.remove(); }
+const makeWall = n => engine(n).then(w => (w.prepare ? w.prepare(n).then(() => w, x => { if (x !== 'gone') wallLog(`${n}: ${x.message || x}`); throw x; }) : w));
+function dropWall(e) {
+  if (!e) return Object.values(ENG).forEach(x => dropWall(x));
+  const { w, c } = e; e.p = e.w = e.c = null; if (e === ENG.walls) wallTried.clear();
+  if (c && c === wallC) { clearTimeout(wallT); wallT = 0; wall = wallC = null; wallName = ''; wallOn = false; }
+  if (w) w.destroy(); if (c) c.remove();
+}
 function wallAway() {                                // out of sight: keep its last picture as the still
-  wallT = 0; if (!wall || wallOn) return; wall.stop(); wall.draw();
-  const s = wallSnap ? wallPic : document.createElement('canvas'); if (!wallSnap) { s.width = PIC_W; s.height = PIC_H; if (wallPic && wallPic.close) wallPic.close(); wallPic = s; wallSnap = true; }
+  clearTimeout(wallT); wallT = 0; if (!wall || wallOn) return; wall.stop(); wall.draw();
+  let s = wallPics.get(wallName); if (!(s instanceof HTMLCanvasElement)) { if (s && s.close) s.close(); s = document.createElement('canvas'); s.width = PIC_W; s.height = PIC_H; wallPics.set(wallName, s); }
   s.getContext('2d', { alpha: false }).drawImage(wallC, 0, 0, PIC_W, PIC_H); wallC.style.visibility = 'hidden';
 }
 function drawn(m, g, ms, how) {
-  direct = true; document.body.dataset.wp = 'direct';
-  if (wallT) { clearTimeout(wallT); wallAway(); }   // back within the moment it was still on its way out
-  const p = wallStill(), put = b => paint(b, b.width, b.height, ms, how);
-  if (p && !p.then) put(p); else if (p) p.then(b => { if (g === gen && b && !wallOn) put(b); });
-  vid.pause(); grade(); liveT = setTimeout(() => wallLive(g), LIVE_MS);
+  const n = m.slice(5); direct = true; document.body.dataset.wp = 'direct';
+  if (wallT && n === wallName) wallAway();           // back within the moment it was still on its way out
+  const p = wallStill(n), put = b => paint(b, b.width, b.height, ms, how);
+  if (p.then) p.then(b => { if (g === gen && b && !wallOn) put(b); }); else put(p);
+  vid.pause(); grade(); liveT = setTimeout(() => wallLive(n, g), LIVE_MS);
 }
-async function wallLive(g) {
-  if (np || lib || !focused) { liveT = setTimeout(() => { if (g === gen) wallLive(g); }, 400); return; }
-  let w; try { w = await makeWall(); } catch (e) { return; }   // the still stays
+async function wallLive(n, g) {
+  if (np || lib || !focused) { liveT = setTimeout(() => { if (g === gen) wallLive(n, g); }, 400); return; }
+  let w; try { w = await makeWall(n); } catch (e) { return; }   // the still stays
   if (g !== gen) return;
-  w.speed = wpSpeed(); w.draw(); if (wallC.an) wallC.an.cancel(); wallC.an = null; wallC.op = 1; wallC.style.visibility = 'visible'; wallC.style.opacity = 1; wallOn = true; w.start();
+  if (wallT) wallAway();
+  if (w.show && !w.show(n)) return;
+  const c = engOf(n).c; wall = w; wallC = c; wallName = n;
+  w.speed = wpSpeed(); w.draw(); if (c.an) c.an.cancel(); c.an = null; c.op = 1; c.style.visibility = 'visible'; c.style.opacity = 1; wallOn = true; w.reset(); w.start();
   requestAnimationFrame(() => requestAnimationFrame(() => { if (g !== gen) return; clearTimeout(paint.t); for (const c of cvs) if (c.op !== 0) alpha(c, 0, calm() ? 0 : 260); zTop = 3; front = null; vid.style.visibility = 'hidden'; }));
 }
 // asked on every screen refresh: draws only while the wallpaper can be seen
 function hold(still) { if (!wall || !licht() || !wallOn) return; wall.speed = wpSpeed(); if (still) { if (wall.running) wall.stop(); } else if (!wall.running) wall.start(); }
-setInterval(() => { if (licht() && !wallP && wallUsed() && !np && !lib && !launching && !status.stream && Date.now() - lastInput > 8000) makeWall().catch(() => {}); }, 3000);
-let wallN = 0; setInterval(() => { if (wallOn && wall.running && wallN++ % 30 === 1) { const s = wall.stats(); if (s) invoke('ui_log', { msg: `wallpaper wanderer ${wall.height} lines: ${s.fps} fps, 99 % within ${s.p99} ms, worst ${s.max} ms, late ${s.late}` }).catch(() => {}); wall.reset(); } }, 10000);
+// prepare one scene at a time while nothing else happens (the first three of the row; the others load when the focus rests)
+setInterval(() => {
+  if (!licht() || np || lib || launching || status.stream || Date.now() - lastInput < 8000) return;
+  const n = wallNames(), k = [...n.filter(x => x === 'wanderer'), ...n.filter(x => x !== 'wanderer').slice(0, 3)].find(x => !wallTried.has(x)); if (k) { wallTried.add(k); makeWall(k).catch(() => {}); }
+}, 3000);
+let wallN = 0; setInterval(() => { if (wallOn && wall.running && wallN++ % 30 === 1) { const s = wall.stats(); if (s) wallLog(`${wallName} ${wall.height} lines: ${s.fps} fps, 99 % within ${s.p99} ms, worst ${s.max} ms, late ${s.late}`); wall.reset(); } }, 10000);
 
 // the focus rests: load the film and let it take over from its still
 async function film0(name, g, again) {

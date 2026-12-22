@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), port = +(process.argv[2] || 8790);
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.avif': 'image/avif', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 http.createServer((q, r) => {
   const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), dir = u.startsWith('/dev/') ? root : u === '/tiles.json' ? path.join(root, 'src-tauri', 'defaults') : path.join(root, 'ui');
   const f = path.normalize(path.join(dir, u === '/' ? 'index.html' : u));
