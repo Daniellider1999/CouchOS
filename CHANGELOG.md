@@ -2,7 +2,8 @@
 
 ## Not released yet
 
-Nothing yet.
+- New live wallpaper **Wanderer** (style Lichtspiel): a 3D landscape that is drawn live instead of played, with rolling
+  clouds, grass in the wind and a traveller. It never repeats and lowers its own resolution when a PC is too slow.
 
 ## 1.1.0
 
