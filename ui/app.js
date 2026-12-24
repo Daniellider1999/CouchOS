@@ -1859,7 +1859,7 @@ function idle() {
   const lvl = s >= BLACK_AFTER ? 2 : s >= DIM_AFTER ? 1 : 0;
   if (lvl !== idleLevel) {
     const woke = lvl === 0 && idleLevel > 0;
-    idleLevel = lvl; document.body.dataset.idle = lvl; wpDirty = true;
+    idleLevel = lvl; document.body.dataset.idle = lvl; wpDirty = true; clock();
     if (woke && licht()) LI.first();
     if (woke && !np) { dockFresh(); $('h-name').dataset.txt = ''; update(); }   // home comes back with the entry motion
   }
@@ -1873,6 +1873,7 @@ function clock() {
   const date = tx('date', d, tx('days'), tx('months'));
   if ($('time').textContent !== hm) $('time').textContent = hm;
   if ($('date').textContent !== date) $('date').textContent = date;
+  if (idleLevel !== 1) { icPrev = ''; return; }   // the rest is the screensaver's: a bar that glides all the time kept the whole screen drawing, even unseen
   // ambient idle clock: digits that change roll in; colon breathes (CSS); a hairline fills over the minute
   if (hm !== icPrev) {
     const roll = icPrev.length === hm.length;
@@ -2184,9 +2185,12 @@ function rainAmt() {
   const w = sceneEnv().wx; if (w === 'storm') return 1; if (w === 'rain') return .78;
   return m === 'always' ? .7 : 0;
 }
+// nothing to see (black screen, or an app in front): looks around seven times a second instead of 120
+const unseen = () => idleLevel === 2 || document.body.classList.contains('away');
 function loop(now) {
-  requestAnimationFrame(loop);
-  if (np || FX.viz.on) FX.viz.frame(now, now / 1000, !!np);
+  const dark = unseen();
+  if (dark) setTimeout(() => requestAnimationFrame(loop), 140); else requestAnimationFrame(loop);
+  if ((np || FX.viz.on) && !dark) FX.viz.frame(now, now / 1000, !!np);
   {
     const amt = rainAmt(), hide = RM.matches || idleLevel === 2 || !focused || !!np || curWp === 'black' || !amt;
     if (hide) FX.rain.hide(); else FX.rain.frame(now, wpClock, LI.direct() ? LI.rainOn : sceneMode() ? $('scene') : $('wp'), amt);

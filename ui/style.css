@@ -240,6 +240,8 @@ body.np-on #ui { visibility: hidden; }
 #aura i:nth-child(2) { --c: 78,112,186; --x: 46%; --y: 34%; --d: 61s; --dl: -22s; }
 #aura i:nth-child(3) { --c: 132,86,156; --x: 20%; --y: 48%; --d: 73s; --dl: -41s; }
 @keyframes aura { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(15vw, -7vw) scale(1.25); } 100% { transform: translate(-11vw, 9vw) scale(.88); } }
+/* what nobody sees stands still: one running animation keeps the whole 4K screen drawing */
+body:not([data-idle="1"]) #idle *, body.away #idle *, body:is(.away, [data-idle="2"]) :is(#np-stage, .drift) { animation-play-state: paused !important; }
 body[data-idle="1"] #ui { opacity: 0; }
 body[data-idle="1"] #idle, body[data-idle="2"] #idle { opacity: 1; }
 body[data-idle="1"] #iclock, body[data-idle="1"] #aura { opacity: 1; }
