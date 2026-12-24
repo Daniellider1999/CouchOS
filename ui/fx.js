@@ -74,6 +74,7 @@ uniform int u_mode; uniform float u_bt;   // 0 flow (liquid + halo), 1 bars, 2 r
 // ("Hintergrund-Bewegung"); u_tb = the flow's own clock (faster with viz.kb). u_e = bands for the effects (halo, bars,
 // rings, particles), boosted with punch by "Visualizer-Stärke" in viz.frame.
 uniform float u_e[24]; uniform float u_tb;
+uniform sampler2D u_bg; uniform float u_ba;   // the blurred cover behind everything, and how far it is faded in
 out vec4 o;
 ${NOISE}
 vec3 h23(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz)*q.zyx); }
@@ -149,10 +150,13 @@ void main(){
   col *= smoothstep(1.3, .2, length((uv - .5)*vec2(asp*.75, 1.)));
   col = min(col, vec3(.55));   // OLED: never close to white
   float a = clamp(max(col.r, max(col.g, col.b))*2.2, 0., 1.);
-  o = vec4(col, a) * u_on;
+  // cover, visualizer and vignette in one opaque picture (three full-screen layers at 4K cost half the frame rate)
+  vec3 c = texture(u_bg, vec2(uv.x, 1. - uv.y)).rgb*u_ba; c = c*(1. - a*u_on) + col*u_on;
+  c *= 1. - mix(.2, .8, min(1., length((uv - .5)*2.)*.7071));
+  o = vec4(c + (fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5)/255., 1.);
 }`;
   const viz = { cv: null, gl: null, pg: null, b: new Float32Array(24), want: new Float32Array(24), on: 0, target: 0, last: 0,
-    c: [[.8, .5, .4], [.5, .4, .8], [.3, .3, .4]], cT: null, cover: null, ok: true, mode: 0, bt: 0,
+    c: [[.8, .5, .4], [.5, .4, .8], [.3, .3, .4]], cT: null, cover: null, ok: true, bg: null, ba: 0, baT: 0, mode: 0, bt: 0,
     // 2026-11-28: kb = background movement, kf = effect strength (0..3, 1 = the look before the sliders)
     kb: 1, kf: 1, tb: 0, s: new Float32Array(24), avg: new Float32Array(24), e: new Float32Array(24), bs: new Float32Array(24) };
   const VIZ_MODES = { flow: 0, bars: 1, rings: 2, particles: 3 };
@@ -160,19 +164,34 @@ void main(){
   viz.setLevels = (kb, kf) => { viz.kb = Math.max(0, +kb || 0); viz.kf = Math.max(0, +kf || 0); };
   viz.init = (cv, cover) => {
     viz.cv = cv; viz.cover = cover;
-    try { viz.gl = cv.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false }); viz.pg = program(viz.gl, VIZ_FS); }
+    try {
+      const gl = viz.gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false }); viz.pg = program(gl, VIZ_FS);
+      viz.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, viz.tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
     catch (e) { viz.ok = false; console.warn('viz', e); }
+  };
+  // the cover as background, blurred once in small; null = fade out
+  viz.back = url => {
+    viz.bg = url; if (!url) viz.baT = 0; if (!url || !viz.ok) return;
+    const im = new Image(); if (!url.startsWith('data:')) im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      if (viz.bg !== url) return; const c = document.createElement('canvas'), W = c.width = 256, H = c.height = 144, x = c.getContext('2d'), w = W + .24 * H, h = 1.24 * H, k = Math.max(w / im.width, h / im.height);
+      x.filter = 'blur(' + .04 * W + 'px) saturate(1.4) brightness(.4)'; x.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k);
+      try { const gl = viz.gl; gl.bindTexture(gl.TEXTURE_2D, viz.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); viz.baT = 1; } catch (e) { console.warn('cover', e); }
+    };
+    im.src = url;
   };
   viz.audio = a => { if (Array.isArray(a)) for (let i = 0; i < 24; i++) viz.want[i] = a[i] || 0; };
   viz.colors = cols => { viz.cT = cols.map(c => c.map(v => v / 255)); };
   viz.show = on => { viz.target = on ? 1 : 0; if (!on) viz.want.fill(0); };
-  viz.frame = (now, t) => {
+  viz.frame = (now, t, shown) => {
     if (!viz.ok || !viz.gl) return;
-    if (viz.target === 0 && viz.on < .002) { if (viz.on) { viz.on = 0; viz.gl.clear(viz.gl.COLOR_BUFFER_BIT); } return; }
+    if (!shown) { viz.on = 0; return; }
     if (now - viz.last < 32) return;
     const dt = Math.min(.1, (now - viz.last) / 1000);
     viz.last = now;
-    viz.on += (viz.target - viz.on) * .06;
+    viz.on += (viz.target - viz.on) * .06; viz.ba = viz.ba < viz.baT ? Math.min(viz.baT, viz.ba + dt / 1.2) : Math.max(viz.baT, viz.ba - dt / .4);
     // background bands: as before, scaled by the background slider
     const kb = viz.kb, kf = viz.kf, boost = Math.max(0, kf - 1);
     for (let i = 0; i < 24; i++) { viz.b[i] += (viz.want[i] - viz.b[i]) * .45; viz.bs[i] = viz.b[i] * kb; }
@@ -196,8 +215,8 @@ void main(){
     const r = viz.cover && !viz.cover.hidden ? viz.cover.getBoundingClientRect() : null, H = innerHeight;
     if (r && r.width) { gl.uniform2f(U('u_ctr'), (r.left + r.width / 2) / innerWidth, 1 - (r.top + r.height / 2) / H); gl.uniform1f(U('u_rad'), r.width * .74 / H); }
     else gl.uniform1f(U('u_rad'), 0);
-    gl.uniform1f(U('u_on'), viz.on); gl.uniform1i(U('u_mode'), viz.mode); gl.uniform1f(U('u_bt'), viz.bt % 1000);
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1i(U('u_bg'), 0); gl.uniform1f(U('u_ba'), viz.ba * viz.ba * (3 - 2 * viz.ba)); gl.uniform1f(U('u_on'), viz.on); gl.uniform1i(U('u_mode'), viz.mode); gl.uniform1f(U('u_bt'), viz.bt % 1000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
   // ---------- rain on glass ----------

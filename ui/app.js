@@ -915,11 +915,11 @@ function npShow() {
   np = { pic: null, playing: false, lastPlay: Date.now(), track: { title: null, pos: 0, at: Date.now(), dur: 0, playing: false }, shown: 0, opened: Date.now() };
   $('np').hidden = false; document.body.classList.add('np-on');
   $('np-title').textContent = ''; $('np-artist').textContent = tx('npLoading'); $('np-album').textContent = ''; $('np-state').textContent = '';
-  $('np-cover').style.opacity = 0; $('np-bg').style.opacity = 0; $('np-cover').hidden = true;
+  $('np-cover').style.opacity = 0; FX.viz.back(null); FX.viz.ba = 0; $('np-cover').hidden = true;
   // the mini player's cover is already known: show it at once (it is also what the morph lands on)
   const mc = $('mini-cover');
-  if (mini.pic && mc.getAttribute('src')) { np.pic = mini.pic; np.picTitle = mini.picTitle; $('np-cover').src = $('np-bg').src = mc.src;
-    $('np-cover').hidden = false; $('np-cover').style.opacity = 1; $('np-bg').style.opacity = 1; }
+  if (mini.pic && mc.getAttribute('src')) { np.pic = mini.pic; np.picTitle = mini.picTitle; $('np-cover').src = mc.src; FX.viz.back(mc.src);
+    $('np-cover').hidden = false; $('np-cover').style.opacity = 1; }
   $('np').classList.remove('lyr'); $('np-lyr-in').innerHTML = '';
   npTick(); np.timer = setInterval(npTick, 1000);   // cheap: Spotify on this PC is read locally (media session)
   $('np-by').hidden = true; $('np-by').dataset.k = ''; jam.n = 0; jamPoll();   // is a Jam running? (also one started on a phone)
@@ -1096,9 +1096,9 @@ async function npTick() {
       im.onload = () => {
         if (!np || np.pic !== key) return;
         if (!upgrade) albumFrom(url, np.picTitle);
-        if (upgrade && !$('np-cover').hidden) { $('np-cover').src = url; $('np-bg').src = url; return; }
-        $('np-cover').style.opacity = 0; $('np-bg').style.opacity = 0;
-        setTimeout(() => { $('np-cover').hidden = false; $('np-cover').src = url; $('np-bg').src = url; $('np-cover').style.opacity = 1; $('np-bg').style.opacity = 1; }, 400); };
+        if (upgrade && !$('np-cover').hidden) { $('np-cover').src = url; FX.viz.back(url); return; }
+        $('np-cover').style.opacity = 0; FX.viz.back(null);
+        setTimeout(() => { $('np-cover').hidden = false; $('np-cover').src = url; FX.viz.back(url); $('np-cover').style.opacity = 1; }, 400); };
       im.src = url;
     }).catch(() => {});
   }
@@ -2186,7 +2186,7 @@ function rainAmt() {
 }
 function loop(now) {
   requestAnimationFrame(loop);
-  if (np) FX.viz.frame(now, now / 1000); else if (FX.viz.on) FX.viz.frame(now, now / 1000);
+  if (np || FX.viz.on) FX.viz.frame(now, now / 1000, !!np);
   {
     const amt = rainAmt(), hide = RM.matches || idleLevel === 2 || !focused || !!np || curWp === 'black' || !amt;
     if (hide) FX.rain.hide(); else FX.rain.frame(now, wpClock, LI.direct() ? LI.rainOn : sceneMode() ? $('scene') : $('wp'), amt);

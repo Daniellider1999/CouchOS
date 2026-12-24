@@ -156,9 +156,6 @@ body.sheet-on #clock { visibility: hidden; }
 
 /* Now Playing view (inside the launcher; replaces the Edge kiosk) */
 #np { position: fixed; inset: 0; z-index: 20; background: var(--oled); overflow: hidden; }
-#np-bg { position: absolute; inset: -12vh; width: calc(100% + 24vh); height: calc(100% + 24vh); object-fit: cover;
-  filter: blur(4vw) saturate(1.4) brightness(.4); opacity: 0; transition: opacity 1.2s; }
-#np-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,.2), rgba(0,0,0,.8)); }
 #np-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 5vw; padding: 0 8vw;
   transition: opacity 2s; animation: npdrift 240s ease-in-out infinite alternate; }
 @keyframes npdrift { 0% { translate: 0 0; } 20% { translate: 1vw -.7vw; } 40% { translate: -.9vw .6vw; } 60% { translate: .7vw .9vw; } 80% { translate: -1.1vw -.5vw; } 100% { translate: .5vw -.9vw; } }
