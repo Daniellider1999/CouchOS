@@ -1691,6 +1691,7 @@ function playReturn() {
   dockFresh(); $('h-name').dataset.txt = ''; update();
 }
 function playIntro() {
+  const c = $('cover'); if (c) c.remove();   // black since the page opened: no glimpse of the home screen before the start-up
   if (licht()) { if (!ov) LI.boot(); return; }
   if (RM.matches || ov) return;
   const el = $('intro');

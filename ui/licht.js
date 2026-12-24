@@ -36,7 +36,7 @@ const DE = {
   liMotion: 'Bewegung', liMotionS: 'Ruhig schaltet alle Animationen aus', liMotionV: ['Voll', 'Ruhig'],
   liGrade: 'Eigene Videos nach Tageszeit färben', liGradeS: 'abends wärmer, nachts kühler und dunkler',
   liRest: 'Ruheansicht', liRestS: 'nur noch dein Hintergrund und die Uhr, jede Taste holt alles zurück', liRestV: s => s ? 'Nach ' + s + ' Sekunden' : 'Aus',
-  liBoot: 'Startanimation', liPlay: 'Abspielen', liSound: 'Startton', liSoundS: 'leise, und still, wenn schon Musik läuft',
+  liBoot: 'Startanimation', liPrev: 'Vorschau', liPrevS: 'spielt die gewählte Startanimation mit Ton, danach geht es hier weiter', liSound: 'Startton', liSoundS: 'leise, und still, wenn schon Musik läuft',
   liBootV: { random: 'Zufällig', light: 'Erstes Licht', corona: 'Korona', flaps: 'Klapptafel', window: 'Dein Fenster', drops: 'Tropfen', strings: 'Saiten', classic: 'Klassisch', off: 'Aus' },
   liBootT: { random: 'jedes Mal eine andere, nie zweimal dieselbe', light: 'ein Fernseher im dunklen Wohnzimmer, dann hinein', corona: 'eine Sonnenfinsternis wird zum Rahmen der Karte', flaps: 'eine Anzeigetafel klappt zum Namen um', window: 'Regen, Neonlicht und ein Fenster, das deins ist', drops: 'ein Tropfen teilt sich in deine Kacheln', strings: 'gezupfte Linien aus Licht', classic: 'eine Lichtlinie und der Name, am kürzesten', off: 'der Startbildschirm ist sofort da' },
   liSoundV: { match: 'Passend zur Animation', projector: 'Projektor', felt: 'Filz', glass: 'Glas', off: 'Aus' }, liStyleS: 'Saga und Horizont sind die bisherigen Looks', liOffline: 'Home Assistant nicht erreichbar', liUpd: () => `Couch OS ${status.update} ist da: ≡ Menü`, liSvc: 'Couch-OS-Dienst nicht erreichbar',
@@ -59,7 +59,7 @@ const EN = {
   liMotion: 'Motion', liMotionS: 'Calm turns all animations off', liMotionV: ['Full', 'Calm'],
   liGrade: 'Colour my videos by time of day', liGradeS: 'warmer in the evening, cooler and darker at night',
   liRest: 'Rest view', liRestS: 'just your wallpaper and the clock, any button brings everything back', liRestV: s => s ? 'After ' + s + ' seconds' : 'Off',
-  liBoot: 'Start-up animation', liPlay: 'Play', liSound: 'Start-up sound', liSoundS: 'soft, and silent while music is playing',
+  liBoot: 'Start-up animation', liPrev: 'Preview', liPrevS: 'plays the chosen start-up animation with sound, then comes back here', liSound: 'Start-up sound', liSoundS: 'soft, and silent while music is playing',
   liBootV: { random: 'Random', light: 'First light', corona: 'Corona', flaps: 'Flip board', window: 'Your window', drops: 'Drops', strings: 'Strings', classic: 'Classic', off: 'Off' },
   liBootT: { random: 'a different one each time, never the same twice in a row', light: 'a TV in a dark living room, then into it', corona: 'an eclipse becomes the frame of the card', flaps: 'a departure board turns over to the name', window: 'rain, neon and one window that is yours', drops: 'a drop splits into your tiles', strings: 'plucked lines of light', classic: 'a line of light and the name, the shortest', off: 'the home screen is there at once' },
   liSoundV: { match: 'Matches the animation', projector: 'Projector', felt: 'Felt', glass: 'Glass', off: 'Off' }, liStyleS: 'Saga and Horizont are the previous looks', liOffline: 'Home Assistant is not reachable', liUpd: () => `Couch OS ${status.update} is here: ≡ Menu`, liSvc: 'The Couch OS service is not reachable',
@@ -364,12 +364,13 @@ const own = {
   liRest: { n: 'liRest', s: 'liRestS', v: () => tx('liRestV', restAfter()), cyc: d => { const L = [0, 45, 90]; prefs.rest = L[(L.indexOf(restAfter()) + d + 3) % 3]; } },
   pads: { n: () => padsTitle(), s: 'padsAdd', act: () => PD.open() },
   updRow: { n: 'updRow', s: 'updSub', act: () => updateNow(), when: () => !!status.update },
-  liBoot: { n: 'liBoot', sub: () => tx('liBootT')[prefs.bootStyle], v: () => tx('liBootV')[prefs.bootStyle], cyc: d => { prefs.bootStyle = BOOTS[(BOOTS.indexOf(prefs.bootStyle) + d + BOOTS.length) % BOOTS.length]; delete prefs.bootAnim; savePrefs(); }, act: () => { if (prefs.bootStyle === 'off') return; menu = -1; sheetRender(); boot(true); }, does: 'liPlay' },
+  liBoot: { n: 'liBoot', sub: () => tx('liBootT')[prefs.bootStyle], v: () => tx('liBootV')[prefs.bootStyle], cyc: d => { prefs.bootStyle = BOOTS[(BOOTS.indexOf(prefs.bootStyle) + d + BOOTS.length) % BOOTS.length]; delete prefs.bootAnim; savePrefs(); }, act: () => bootShow(), does: 'liPlay' },
+  liPrev: { n: 'liPrev', sub: () => tx('liPrevS'), act: () => bootShow(), does: 'liPlay', when: () => prefs.bootStyle !== 'off' },
   liSound: { n: 'liSound', s: 'liSoundS', v: () => tx('liSoundV')[sound()], cyc: d => { prefs.bootSound = SOUNDS[(SOUNDS.indexOf(sound()) + d + SOUNDS.length) % SOUNDS.length]; playSound(); } },
 };
 const restAfter = () => [0, 45, 90].includes(prefs.rest) ? prefs.rest : 45;
 const CATS = [['styleRow', 'accent', 'liTrans', 'liMotion', 'lang'], ['background', 'tileWpOnRow', 'liGrade', 'liRest', 'wpSpeedRow', 'rainRow', 'prevTod', 'prevWx'],
-  ['albumAccRow', 'vizRow', 'vizBgRow', 'vizFxRow', 'jamEnd'], ['preset', 'saveLook', 'newPreset', 'arrange', 'newTile'], ['liBoot', 'liSound', 'pads', 'rumbleRow', 'screenOff', 'reload', 'restart', 'updRow', 'setupRow']];
+  ['albumAccRow', 'vizRow', 'vizBgRow', 'vizFxRow', 'jamEnd'], ['preset', 'saveLook', 'newPreset', 'arrange', 'newTile'], ['liBoot', 'liPrev', 'liSound', 'pads', 'rumbleRow', 'screenOff', 'reload', 'restart', 'updRow', 'setupRow']];
 const rowsOf = c => CATS[c].map(n => own[n] || ROWS.find(r => r.n === n)).filter(r => r && (!r.when || r.when()));
 function openSet(cat = 0, r = -1) { menu = 0; s.set = { cat, r }; presetSel = Math.max(0, presets.findIndex(p => p.name === prefs.preset)); sheetRender(); }
 function sheetRender() {
@@ -452,6 +453,8 @@ function bootPace(style, h, d) {
   const late = mid > 19 && low, n = prefs.bootLate = prefs.bootLate || {}, slow = late && n[style]; if (late || n[style]) { n[style] = late && !slow ? 1 : 0; if (slow) (prefs.bootH = prefs.bootH || {})[style] = low; savePrefs(); }
   invoke('ui_log', { msg: `start-up ${style} ${h} lines: ${mid.toFixed(1)} ms a picture, 95 % within ${p95.toFixed(1)} ms${slow ? `, ${low} lines from now on` : ''}` }).catch(() => {});
 }
+// preview from the settings: plays the choice right away and returns to the same row; any button ends it early
+function bootShow() { if (prefs.bootStyle === 'off') return; const { cat, r } = s.set; menu = -1; sheetRender(); boot(true); s.back = { cat, r }; }
 // test = started from the settings: no waiting for the TV, and the sound comes even while music plays
 function boot(test) {
   test = test === true; if (s.boot) s.boot(); wake(); first();
@@ -460,6 +463,7 @@ function boot(test) {
   el.id = 'li-boot'; el.innerHTML = '<div class="h t"></div><div class="h d"></div>'; document.documentElement.append(el);
   let music0 = false, snd = null, raf = 0, room = null, len = anim ? 2450 : 600;
   const end = s.boot = () => { if (s.boot !== end) return; s.boot = null; T.forEach(clearTimeout); cancelAnimationFrame(raf); all.forEach(x => x.cancel()); if (room) room.end(); el.remove();
+    const q = s.back; s.back = null; if (q && menu < 0 && !np && !lib && !launching && !ov) openSet(q.cat, q.r);
     if (bar.parentNode !== document.body) { bar.removeAttribute('style'); document.body.append(bar); }
     if (snd && !snd.ended && performance.now() - t0 < hold + len - 700) { const v = snd.volume / 8, h = setInterval(() => { if (snd.volume > v) snd.volume -= v; else { snd.pause(); clearInterval(h); } }, 25); } };
   // times count from the moment the TV shows the picture, however long the preparation took

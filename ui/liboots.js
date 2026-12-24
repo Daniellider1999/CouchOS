@@ -132,7 +132,7 @@ float map(vec2 p){float d=1e5;for(int i=0;i<9;i++)d=sm(d,rr(p-B[i].xy,B[i].zw,Q[
  return d;}
 void main(){vec2 p=P;float d=map(p),fl=S.y;vec2 e=vec2(1.2,0);vec2 g=vec2(0,-1);if(d<2.)g=vec2(map(p+e)-d,map(p+e.yx)-d)/1.2;
  float x=clamp(-d/62.,0.,1.),hz=sqrt(1.-(1.-x)*(1.-x));vec3 n=normalize(vec3(g*(1.-x),hz+.12));
- float ws=0.,li=0.;for(int i=0;i<9;i++){float w=exp(-max(rr(p-B[i].xy,B[i].zw,Q[i]),-1.)*.09);ws+=w;li+=w*(i==0?0.:so(sg(t,3.72+float(i)*.045,4.05+float(i)*.045)));}li/=ws;
+ float ws=0.,li=0.;for(int i=0;i<9;i++){float w=exp(-clamp(rr(p-B[i].xy,B[i].zw,Q[i]),-1.,300.)*.09);ws+=w;li+=w*(i==0?0.:so(sg(t,3.72+float(i)*.045,4.05+float(i)*.045)));}li/=ws;
  vec3 l=normalize(vec3(-.45,-.75,.62));float df=max(dot(n,l),0.),sp=pow(max(dot(n,normalize(l+vec3(0,0,1))),0.),90.),rim=pow(1.-n.z,2.2);vec3 r=reflect(vec3(0,0,-1),n);float sb=smoothstep(.52,.62,-r.y)*smoothstep(.98,.8,-r.y)*smoothstep(.75,.45,abs(r.x));
  vec3 c=A*(.52+.75*df)+vec3(1.,.95,.92)*(sp*.75+sb*.34)+A*A*rim*.35*smoothstep(-.2,.9,n.y);c=mix(c,A,fl);
  vec2 pc=p-B[0].xy;float tx=wd(pc,190.,0.)*step(length(max(abs(pc)-B[0].zw,0.)),1.);c=mix(c,vec3(.071,.067,.059),tx*S.z);
