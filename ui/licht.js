@@ -36,8 +36,10 @@ const DE = {
   liMotion: 'Bewegung', liMotionS: 'Ruhig schaltet alle Animationen aus', liMotionV: ['Voll', 'Ruhig'],
   liGrade: 'Eigene Videos nach Tageszeit färben', liGradeS: 'abends wärmer, nachts kühler und dunkler',
   liRest: 'Ruheansicht', liRestS: 'nur noch dein Hintergrund und die Uhr, jede Taste holt alles zurück', liRestV: s => s ? 'Nach ' + s + ' Sekunden' : 'Aus',
-  liBoot: 'Startanimation', liBootS: 'wenn der Fernseher zu Couch OS wechselt', liSound: 'Startton', liSoundS: 'bleibt still, wenn schon Musik läuft',
-  liSoundV: { projector: 'Projektor', felt: 'Filz', glass: 'Glas', off: 'Aus' }, liStyleS: 'Saga und Horizont sind die bisherigen Looks', liOffline: 'Home Assistant nicht erreichbar', liUpd: () => `Couch OS ${status.update} ist da: ≡ Menü`, liSvc: 'Couch-OS-Dienst nicht erreichbar',
+  liBoot: 'Startanimation', liPlay: 'Abspielen', liSound: 'Startton', liSoundS: 'leise, und still, wenn schon Musik läuft',
+  liBootV: { random: 'Zufällig', light: 'Erstes Licht', corona: 'Korona', flaps: 'Klapptafel', window: 'Dein Fenster', drops: 'Tropfen', strings: 'Saiten', classic: 'Klassisch', off: 'Aus' },
+  liBootT: { random: 'jedes Mal eine andere, nie zweimal dieselbe', light: 'ein Fernseher im dunklen Wohnzimmer, dann hinein', corona: 'eine Sonnenfinsternis wird zum Rahmen der Karte', flaps: 'eine Anzeigetafel klappt zum Namen um', window: 'Regen, Neonlicht und ein Fenster, das deins ist', drops: 'ein Tropfen teilt sich in deine Kacheln', strings: 'gezupfte Linien aus Licht', classic: 'eine Lichtlinie und der Name, am kürzesten', off: 'der Startbildschirm ist sofort da' },
+  liSoundV: { match: 'Passend zur Animation', projector: 'Projektor', felt: 'Filz', glass: 'Glas', off: 'Aus' }, liStyleS: 'Saga und Horizont sind die bisherigen Looks', liOffline: 'Home Assistant nicht erreichbar', liUpd: () => `Couch OS ${status.update} ist da: ≡ Menü`, liSvc: 'Couch-OS-Dienst nicht erreichbar',
   liSpeedS: 'Szenen, Himmel und Videos, 1× ist am flüssigsten',
   liMore: 'Mehr', liGoOn: 'Angefangene Serien', liFetch: 'Jetzt suchen',
   liNewEps: n => n === 1 ? '1 neue Folge' : n + ' neue Folgen', liNoNew: 'Keine neue Folge', liAllWeek: 'Ganze Woche',
@@ -57,8 +59,10 @@ const EN = {
   liMotion: 'Motion', liMotionS: 'Calm turns all animations off', liMotionV: ['Full', 'Calm'],
   liGrade: 'Colour my videos by time of day', liGradeS: 'warmer in the evening, cooler and darker at night',
   liRest: 'Rest view', liRestS: 'just your wallpaper and the clock, any button brings everything back', liRestV: s => s ? 'After ' + s + ' seconds' : 'Off',
-  liBoot: 'Start-up animation', liBootS: 'when the TV switches to Couch OS', liSound: 'Start-up sound', liSoundS: 'stays silent while music is playing',
-  liSoundV: { projector: 'Projector', felt: 'Felt', glass: 'Glass', off: 'Off' }, liStyleS: 'Saga and Horizont are the previous looks', liOffline: 'Home Assistant is not reachable', liUpd: () => `Couch OS ${status.update} is here: ≡ Menu`, liSvc: 'The Couch OS service is not reachable',
+  liBoot: 'Start-up animation', liPlay: 'Play', liSound: 'Start-up sound', liSoundS: 'soft, and silent while music is playing',
+  liBootV: { random: 'Random', light: 'First light', corona: 'Corona', flaps: 'Flip board', window: 'Your window', drops: 'Drops', strings: 'Strings', classic: 'Classic', off: 'Off' },
+  liBootT: { random: 'a different one each time, never the same twice in a row', light: 'a TV in a dark living room, then into it', corona: 'an eclipse becomes the frame of the card', flaps: 'a departure board turns over to the name', window: 'rain, neon and one window that is yours', drops: 'a drop splits into your tiles', strings: 'plucked lines of light', classic: 'a line of light and the name, the shortest', off: 'the home screen is there at once' },
+  liSoundV: { match: 'Matches the animation', projector: 'Projector', felt: 'Felt', glass: 'Glass', off: 'Off' }, liStyleS: 'Saga and Horizont are the previous looks', liOffline: 'Home Assistant is not reachable', liUpd: () => `Couch OS ${status.update} is here: ≡ Menu`, liSvc: 'The Couch OS service is not reachable',
   liSpeedS: 'scenes, sky and videos, 1× is the smoothest',
   liMore: 'More', liGoOn: 'Started shows', liFetch: 'Look for it now',
   liNewEps: n => n === 1 ? '1 new episode' : n + ' new episodes', liNoNew: 'No new episode', liAllWeek: 'Whole week',
@@ -360,8 +364,8 @@ const own = {
   liRest: { n: 'liRest', s: 'liRestS', v: () => tx('liRestV', restAfter()), cyc: d => { const L = [0, 45, 90]; prefs.rest = L[(L.indexOf(restAfter()) + d + 3) % 3]; } },
   pads: { n: () => padsTitle(), s: 'padsAdd', act: () => PD.open() },
   updRow: { n: 'updRow', s: 'updSub', act: () => updateNow(), when: () => !!status.update },
-  liBoot: { n: 'liBoot', s: 'liBootS', v: () => tx('onOff')[prefs.bootAnim === false ? 0 : 1], cyc: () => { prefs.bootAnim = prefs.bootAnim === false; } },
-  liSound: { n: 'liSound', s: 'liSoundS', v: () => tx('liSoundV')[sound()], cyc: d => { const L = ['projector', 'felt', 'glass', 'off']; prefs.bootSound = L[(L.indexOf(sound()) + d + 4) % 4]; playSound(); } },
+  liBoot: { n: 'liBoot', sub: () => tx('liBootT')[prefs.bootStyle], v: () => tx('liBootV')[prefs.bootStyle], cyc: d => { prefs.bootStyle = BOOTS[(BOOTS.indexOf(prefs.bootStyle) + d + BOOTS.length) % BOOTS.length]; delete prefs.bootAnim; savePrefs(); }, act: () => { if (prefs.bootStyle === 'off') return; menu = -1; sheetRender(); boot(true); }, does: 'liPlay' },
+  liSound: { n: 'liSound', s: 'liSoundS', v: () => tx('liSoundV')[sound()], cyc: d => { prefs.bootSound = SOUNDS[(SOUNDS.indexOf(sound()) + d + SOUNDS.length) % SOUNDS.length]; playSound(); } },
 };
 const restAfter = () => [0, 45, 90].includes(prefs.rest) ? prefs.rest : 45;
 const CATS = [['styleRow', 'accent', 'liTrans', 'liMotion', 'lang'], ['background', 'tileWpOnRow', 'liGrade', 'liRest', 'wpSpeedRow', 'rainRow', 'prevTod', 'prevWx'],
@@ -375,7 +379,7 @@ function sheetRender() {
   const rows = rowsOf(q.cat), cur = rows[q.r];
   el.innerHTML = `<div class="shift${fresh ? ' fresh' : ''}"><h1>${esc(tx('liSet'))}</h1><div class="cats">${tx('liCats').map((t, i) => `<div class="fx${i === q.cat ? ' on' : ''}${i === q.cat && q.r < 0 ? ' f' : ''}">${esc(t)}</div>`).join('')}</div>
     <div class="rows">${rows.map((r, i) => `<div class="fx pr${i === q.r ? ' f' : ''}"><div>${esc(txt(r.n))}</div>${r.slider ? `<i class="bar"><i style="width:${(r.slider() * 100).toFixed(1)}%"></i></i>` : ''}${r.v ? `<b>‹ ${esc(r.v())} ›</b>` : ''}</div>`).join('')}</div></div>
-    <div class="li-foot"><span class="l"><b>${esc(cur ? (cur.sub ? cur.sub() : cur.n === 'styleRow' ? tx('liStyleS') : cur.n === 'wpSpeedRow' ? tx('liSpeedS') : txt(cur.s)) : '')}</b></span>${hint([...(cur ? [cur.cyc ? ['←→', tx('liChange')] : null, cur.act || cur.a || !cur.cyc ? ['A', tx('liDo')] : null].filter(Boolean) : [['A', tx('liOpen')]]), ['B', tx('liBack')]])}</div>`;
+    <div class="li-foot"><span class="l"><b>${esc(cur ? (cur.sub ? cur.sub() : cur.n === 'styleRow' ? tx('liStyleS') : cur.n === 'wpSpeedRow' ? tx('liSpeedS') : txt(cur.s)) : '')}</b></span>${hint([...(cur ? [cur.cyc ? ['←→', tx('liChange')] : null, cur.act || cur.a || !cur.cyc ? ['A', tx(cur.does || 'liDo')] : null].filter(Boolean) : [['A', tx('liOpen')]]), ['B', tx('liBack')]])}</div>`;
   if (s.dir) { const f = el.querySelector('.f'); if (f) flow(f); s.dir = ''; }
 }
 async function setKey(b) {
@@ -416,44 +420,79 @@ function fold() {
   d.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }, { opacity: 1, offset: .7 }, { clipPath: r, opacity: 0 }], { duration: 420, easing: EASE, fill: 'both' }).onfinish = () => d.remove();
 }
 
-// ---------- start-up: a line of light, the name, the picture opens, the line becomes the lit card ----------
+// ---------- start-up: seven animations (ui/liboot.js, ui/liboots.js; "classic" is the one below), each ends on the lit card ----------
 const HOLD = 1100;   // the TV needs about a second to show the HDMI picture
-const sound = () => ['projector', 'felt', 'glass', 'off'].includes(prefs.bootSound) ? prefs.bootSound : 'projector';
+const BOOT = ['light', 'corona', 'flaps', 'window', 'drops', 'strings', 'classic'], BOOTS = ['random', ...BOOT, 'off'], SOUNDS = ['match', 'projector', 'felt', 'glass', 'off'];
+function bootInit() { if (BOOTS.includes(prefs.bootStyle)) return; prefs.bootStyle = prefs.bootAnim === false ? 'off' : 'random'; if (prefs.bootStyle !== 'off' && prefs.bootSound !== 'off') prefs.bootSound = 'match'; savePrefs(); }   // settings from before there was a choice
+const sound = () => SOUNDS.includes(prefs.bootSound) ? prefs.bootSound : 'match';
+// random: any of them, but never the same one twice in a row
+function bootPick() { if (prefs.bootStyle !== 'random') return prefs.bootStyle; const L = BOOT.filter(x => x !== prefs.bootLast); prefs.bootLast = L[Math.floor(Math.random() * L.length)]; savePrefs(); return prefs.bootLast; }
 let au = null;
-function playSound() {
+// a gentle touch, not a fanfare: the sounds made for one animation are mastered to -28 LUFS, the three older ones are turned down to the same level
+function playSound(style = prefs.bootStyle) {
   if (au) au.pause(); if (sound() === 'off') return null;
-  au = new Audio(`sounds/${sound()}.mp3`); au.volume = .9; au.play().catch(e => invoke('ui_log', { msg: 'start-up sound: ' + e }).catch(() => {})); return au;
+  const own = sound() === 'match', f = !own ? sound() : style === 'classic' ? 'projector' : BOOT.includes(style) ? style : 'light';
+  au = new Audio(`sounds/${f}.mp3`); au.volume = ['projector', 'felt', 'glass'].includes(f) ? .38 : 1; au.play().catch(e => invoke('ui_log', { msg: 'start-up sound: ' + e }).catch(() => {})); return au;
 }
-function boot() {
-  if (s.boot) s.boot(); wake(); first();
-  if (prefs.bootAnim === false && sound() === 'off') return;
-  const el = document.createElement('div'); el.id = 'li-boot';
-  el.innerHTML = '<div class="h t"><div><b>Couch OS</b></div></div><div class="h d"></div><i></i>'; document.body.append(el);
-  const [top, low, line] = el.children, name = top.querySelector('b'), all = [], T = [], q = x => E('li').querySelector(x);
-  const C = 'cubic-bezier(.7,0,.2,1)', anim = prefs.bootAnim !== false && !calm();
-  const an = (e, kf, delay, duration, easing = EASE) => { if (e) all.push(e.animate(kf, { delay: HOLD + delay, duration, easing, fill: 'both' })); };
-  let music0 = false, snd = null, t0 = performance.now();
-  const end = s.boot = () => { if (s.boot !== end) return; s.boot = null; T.forEach(clearTimeout); all.forEach(x => x.cancel()); el.remove();
-    if (snd && !snd.ended && performance.now() - t0 < HOLD + 2300) { const h = setInterval(() => { if (snd.volume > .12) snd.volume -= .1; else { snd.pause(); clearInterval(h); } }, 25); } };
-  if (!anim) { line.remove(); name.remove(); an(el, [{ opacity: 1 }, { opacity: 0 }], 0, 500, 'linear'); }
+// a line of light, the name, the picture opens, the line becomes the lit card
+function bootClassic(el, an, card) {
+  el.innerHTML = '<div class="h t"><div><b>Couch OS</b></div></div><div class="h d"></div><i></i>';
+  const [top, low, line] = el.children, name = top.querySelector('b'), C = 'cubic-bezier(.7,0,.2,1)', U = innerWidth / 1920, r = card.getBoundingClientRect(), px = v => v * U + 'px';
+  an(line, [{ transform: 'scaleX(0)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'scaleX(1)', opacity: 1 }], 120, 900);
+  an(name, [{ transform: 'translateY(112%)' }, { transform: 'none' }], 420, 700);
+  an(top, [{ transform: 'none' }, { transform: 'translateY(-101%)' }], 1400, 800, C);
+  an(low, [{ transform: 'none' }, { transform: 'translateY(101%)' }], 1400, 800, C);
+  an(name, [{ opacity: 1 }, { opacity: 0 }], 1500, 380, 'ease-in');
+  an(line, [{ left: px(510), top: px(538), width: px(900), height: px(4), borderRadius: px(2) }, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: px(16) }], 1400, 700, C);
+  an(line, [{ opacity: 1 }, { opacity: 0 }], 2060, 260, 'ease-out');
+}
+// most pictures late twice in a row (single hiccups do not count): fewer lines from the next start on (kept per animation)
+function bootPace(style, h, d) {
+  if (d.length < 60) return; d.sort((a, b) => a - b); const mid = d[d.length >> 1], p95 = d[Math.floor(d.length * .95)], low = [1080, 810].find(x => x < h);
+  const late = mid > 19 && low, n = prefs.bootLate = prefs.bootLate || {}, slow = late && n[style]; if (late || n[style]) { n[style] = late && !slow ? 1 : 0; if (slow) (prefs.bootH = prefs.bootH || {})[style] = low; savePrefs(); }
+  invoke('ui_log', { msg: `start-up ${style} ${h} lines: ${mid.toFixed(1)} ms a picture, 95 % within ${p95.toFixed(1)} ms${slow ? `, ${low} lines from now on` : ''}` }).catch(() => {});
+}
+// test = started from the settings: no waiting for the TV, and the sound comes even while music plays
+function boot(test) {
+  test = test === true; if (s.boot) s.boot(); wake(); first();
+  const style = bootPick(), anim = style !== 'off' && !calm(), hold = test ? 250 : HOLD; if (style === 'off' && (test || ['off', 'match'].includes(sound()))) return;
+  const el = document.createElement('div'), all = [], T = [], t0 = performance.now(), px = v => v * innerWidth / 1920 + 'px', card = E('li').querySelector('.cont'), bar = E('sbar');
+  el.id = 'li-boot'; el.innerHTML = '<div class="h t"></div><div class="h d"></div>'; document.documentElement.append(el);
+  let music0 = false, snd = null, raf = 0, room = null, len = anim ? 2450 : 600;
+  const end = s.boot = () => { if (s.boot !== end) return; s.boot = null; T.forEach(clearTimeout); cancelAnimationFrame(raf); all.forEach(x => x.cancel()); if (room) room.end(); el.remove();
+    if (bar.parentNode !== document.body) { bar.removeAttribute('style'); document.body.append(bar); }
+    if (snd && !snd.ended && performance.now() - t0 < hold + len - 700) { const v = snd.volume / 8, h = setInterval(() => { if (snd.volume > v) snd.volume -= v; else { snd.pause(); clearInterval(h); } }, 25); } };
+  // times count from the moment the TV shows the picture, however long the preparation took
+  const an = (e, kf, delay, duration, easing = EASE) => { if (e) all.push(e.animate(kf, { delay: t0 + hold + delay - performance.now(), duration, easing, fill: 'both' })); };
+  const home = (L, still) => {   // the rest of the home screen comes in around the card, which is lit at L
+    an(card, [{ opacity: 0 }, { opacity: 1 }], L, 1, 'linear'); an(E('li-lit'), [{ opacity: 0 }, { opacity: 1 }], L, 1, 'linear');
+    E('li').querySelectorAll('.app').forEach((e, i) => still ? an(e, [{ opacity: 0 }, { opacity: 1 }], 3765 + i * 45, 330, 'ease-in-out') : an(e, [{ opacity: 0, transform: `translateY(${px(80)})` }, { opacity: 1, transform: 'none' }], L - 420 + i * 40, 600));
+    [[E('li-hero'), L - 160], [E('clock'), L - 80], [E('li-foot'), L]].forEach(([e, t]) => an(e, [{ opacity: 0 }, { opacity: 1 }], t, 460, 'ease-out'));
+  };
+  const plain = () => { bootClassic(el, an, card); home(2060); };
+  if (!anim) an(el, [{ opacity: 1 }, { opacity: 0 }], 0, 500, 'linear');
+  else if (style === 'classic') plain();
   else {
-    const U = innerWidth / 1920, r = q('.cont').getBoundingClientRect(), px = v => v * U + 'px';
-    an(line, [{ transform: 'scaleX(0)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'scaleX(1)', opacity: 1 }], 120, 900);
-    an(name, [{ transform: 'translateY(112%)' }, { transform: 'none' }], 420, 700);
-    an(top, [{ transform: 'none' }, { transform: 'translateY(-101%)' }], 1400, 800, C);
-    an(low, [{ transform: 'none' }, { transform: 'translateY(101%)' }], 1400, 800, C);
-    an(name, [{ opacity: 1 }, { opacity: 0 }], 1500, 380, 'ease-in');
-    an(line, [{ left: px(510), top: px(538), width: px(900), height: px(4), borderRadius: px(2) }, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: px(16) }], 1400, 700, C);
-    an(line, [{ opacity: 1 }, { opacity: 0 }], 2060, 260, 'ease-out');
-    an(q('.cont'), [{ opacity: 0 }, { opacity: 1 }], 2060, 1, 'linear'); an(E('li-lit'), [{ opacity: 0 }, { opacity: 1 }], 2060, 1, 'linear');
-    E('li').querySelectorAll('.app').forEach((e, i) => an(e, [{ opacity: 0, transform: `translateY(${px(70)})` }, { opacity: 1, transform: 'none' }], 1620 + i * 28, 480));
-    [[E('li-hero'), 1860], [E('clock'), 1900], [E('li-foot'), 1950]].forEach(([e, t]) => an(e, [{ opacity: 0 }, { opacity: 1 }], t, 420, 'ease-out'));
+    const go = () => {
+      if (s.boot !== end) return;
+      const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), d = document.createElement('i'), h = (prefs.bootH || {})[style] || 1080, ms = [];
+      d.style.background = 'var(--lit)'; document.body.append(d); g.fillStyle = getComputedStyle(d).backgroundColor; d.remove(); g.fillRect(0, 0, 1, 1); const lit = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      try { room = LiBoots[style]({ card: card.getBoundingClientRect(), tiles: [...E('li').querySelectorAll('#li-apps .app')].map(e => e.getBoundingClientRect()), radius: 16 * innerWidth / 1920, lit, height: h }); if (room) room.frame(0); }
+      catch (e) { invoke('ui_log', { msg: 'start-up ' + e }).catch(() => {}); if (room) room.end(); room = null; document.querySelectorAll('#lb-room, #lb-field, #lb-dark').forEach(x => x.remove()); document.body.style.transform = ''; }
+      if (!room) return plain();   // no WebGL2: the classic one needs none
+      if (document.body.style.transform) { const c = getComputedStyle(bar); bar.style.fontFamily = c.fontFamily; document.documentElement.append(bar); }   // the page itself is scaled: "Soundbar is restarting" stays readable above it
+      home(room.land * 1000, room.ui === 'still'); len = room.dur * 1000; let last = 0;
+      const step = () => { const now = performance.now(), t = (now - t0 - hold) / 1000; if (t >= 0) { if (el.isConnected) el.remove(); room.frame(t); if (last) ms.push(now - last); last = now; } if (t < room.dur) raf = requestAnimationFrame(step); else { bootPace(style, h, ms); end(); } };
+      raf = requestAnimationFrame(step); T.push(setTimeout(end, t0 + hold + len + 1500 - performance.now()));   // even if no picture is drawn (screen off)
+    };
+    Promise.race([document.fonts.load('700 300px "Mona Sans"', 'Couch OS'), new Promise(r => setTimeout(r, 600))]).then(go, go);
   }
   // an app, the hub or the music view came first (voice scene): no start-up over it. Silent when music plays or the TV is off.
-  invoke('get_status').then(x => { music0 = !!(x && x.spotify && x.spotify.state === 'playing') || !(x && x.tv && x.tv !== 'off'); }).catch(() => {});
-  T.push(setTimeout(() => { if (np || lib || launching || ov) return end(); if (!music0 && !(status.spotify && status.spotify.state === 'playing')) snd = playSound(); }, HOLD));
-  T.push(setTimeout(() => { if (np || lib || launching || ov) end(); }, HOLD + 1350));
-  T.push(setTimeout(end, HOLD + (anim ? 2450 : 600)));
+  if (!test) invoke('get_status').then(x => { music0 = !!(x && x.spotify && x.spotify.state === 'playing') || !(x && x.tv && x.tv !== 'off'); }).catch(() => {});
+  const over = () => np || lib || launching || ov;
+  T.push(setTimeout(() => { if (over()) return end(); if (test || !music0 && !(status.spotify && status.spotify.state === 'playing')) snd = playSound(style); }, hold));
+  for (let t = 450; t < 6000; t += 450) T.push(setTimeout(() => { if (over()) end(); }, hold + t));
+  if (!anim || style === 'classic') T.push(setTimeout(end, hold + len));
 }
 
 // ---------- OLED: rest view, shifting pixels, dimming ----------
@@ -723,7 +762,7 @@ function enter() {
   if (!on) { s.opt = null; E('li-opt').hidden = true; E('li-set').hidden = true; document.body.classList.remove('li-set-on'); wake(); leave(); }
   else { s.k = {}; shift(); if (menu >= 0 && !s.set) openSet(0, 0); }
 }
-function init() {
+function init() { bootInit();
   Object.assign(STR.de, DE); Object.assign(STR.en, EN);
   STR.de.styles.licht = STR.en.styles.licht = 'Lichtspiel';
   if (!prefs.lichtInit) {   // first start with this version: take the own wallpapers along, the old look stays selectable

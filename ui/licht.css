@@ -202,6 +202,15 @@ html.licht .l-t { font: 600 4.8rem/1.2 var(--f-body); } html.licht .l-s { font: 
 #li-boot b { display: inline-block; font: 700 14.4rem/1.1 var(--f-display); font-stretch: 88%; letter-spacing: -.018em; color: var(--ink); }
 #li-boot > i { position: absolute; left: 51rem; top: 53.8rem; width: 90rem; height: .4rem; border-radius: .2rem; background: var(--lit); }
 
+/* start-up animations (liboot.js, liboots.js): a canvas over the page; where it is transparent the real home screen shows */
+#lb-room { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 46; pointer-events: none; }
+html:has(#lb-room) { background: #000; overflow: hidden; } html:has(#lb-room) body { transform-origin: 50% 50%; }
+#lb-dark { position: fixed; inset: 0; z-index: 46; background: #000; }
+#lb-field { position: fixed; inset: 0; z-index: 46; background: var(--lit); display: grid; place-items: center; will-change: clip-path; }
+#lb-field b { display: flex; font: 700 28rem/1.1 var(--f-display); font-stretch: 88%; color: var(--dark); white-space: nowrap; }
+#lb-field i { font-style: normal; overflow: hidden; padding: 0 .02em; margin: 0 -.02em; } #lb-field u { display: block; text-decoration: none; }
+#lb-field svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
 .li-calm :is(#li, #la, #li-set, #li-opt, #ov, #launch) *, .li-calm :is(#ov, #li-opt) { animation: none !important; transition: none !important; }
 #li-set .li-foot { left: 12rem; right: 12rem; }
 html.licht :is(#np-hints, #np-state) { font-size: 2.4rem; } html.licht #np-hints i { margin-right: 1rem; } html.licht #np-hints { column-gap: 2.8rem; row-gap: 1.4rem; }

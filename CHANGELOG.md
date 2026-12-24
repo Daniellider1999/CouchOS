@@ -15,6 +15,10 @@
 - "Soundbar is restarting": for homes with an own script that restarts the soundbar after a cold TV start
   (`ha.soundbar_script`, `ha.soundbar_automation`), the home screen says so before the TV goes dark.
 - A controller that drops out within a minute after switching the TV on no longer turns it off.
+- Six new start-up animations (style Lichtspiel): **First light**, **Corona**, **Flip board**, **Your window**, **Drops**
+  and **Strings**, next to the **Classic** one. Settings -> System -> Start-up animation: left/right chooses, A plays it.
+  **Random** (the default) picks a different one each time. Each has its own soft start-up sound, and the older sounds
+  are quieter too.
 
 ## 1.1.0
 
