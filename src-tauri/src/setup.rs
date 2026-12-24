@@ -42,6 +42,10 @@ pub struct Ha {
     /// start of every script name the launcher may run
     pub prefix: String,
     pub scenes: Scenes,
+    /// own script that restarts the soundbar by switching the TV off and on, and the automation that runs it after a
+    /// cold TV start; the home screen says so before the TV goes dark. Empty = none
+    pub soundbar_script: String,
+    pub soundbar_automation: String,
     /// start the Now Playing service with the launcher (false = something else starts it)
     pub start_service: bool,
 }
@@ -99,7 +103,8 @@ impl Default for Setup {
 impl Default for Ha {
     fn default() -> Self {
         Ha { enabled: false, url: String::new(), tv: String::new(), input: String::new(), spotify: String::new(),
-            prefix: "couchos_".into(), scenes: Scenes::default(), start_service: true }
+            prefix: "couchos_".into(), scenes: Scenes::default(),
+            soundbar_script: String::new(), soundbar_automation: String::new(), start_service: true }
     }
 }
 impl Default for Scenes {

@@ -12,6 +12,8 @@
 - Fixed: the Xbox button was ignored for up to 45 s after such a start, right after "Turn off", and when the TV had missed
   the first call. It now works again at once, or after 15 s if the TV stayed dark; Couch OS also repeats the call once by itself.
 - The Xbox button opens the quick menu with the first press, also from the rest view and the dimmed home screen.
+- "Soundbar is restarting": for homes with an own script that restarts the soundbar after a cold TV start
+  (`ha.soundbar_script`, `ha.soundbar_automation`), the home screen says so before the TV goes dark.
 - A controller that drops out within a minute after switching the TV on no longer turns it off.
 
 ## 1.1.0

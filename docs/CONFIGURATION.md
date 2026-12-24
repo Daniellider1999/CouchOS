@@ -55,6 +55,7 @@ Every field can be left out; then the default counts.
 | `ha.spotify` | | Spotify entity, empty for none |
 | `ha.prefix` | `"couchos_"` | Couch OS only runs scripts whose names start with this |
 | `ha.scenes` | `couchos_…` | Script names for `couch`, `off`, `music`, `gaming`, `anime`, `youtube`. Point them at your own scripts if you like. |
+| `ha.soundbar_script`, `ha.soundbar_automation` | empty | Only for a home whose soundbar stays silent after a cold TV start: your own script (entity id) that switches the TV off and on, and the automation that runs it. The home screen then shows “Soundbar is restarting” before the TV goes dark. |
 | `ha.start_service` | `true` | Start the Home Assistant service together with the launcher |
 | `gaming.enabled` | `false` | There is a gaming PC |
 | `gaming.name` | `"Gaming PC"` | Name on screen |

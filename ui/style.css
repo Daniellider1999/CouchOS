@@ -251,6 +251,11 @@ body[data-idle="1"] #sheet, body[data-idle="2"] #sheet { visibility: hidden; }
 #toast { position: fixed; left: 50%; bottom: 11vw; transform: translateX(-50%); padding: 1vw 2vw; border-radius: 1vw; z-index: 45;
   background: rgba(255,255,255,.07); font: 500 1.4vw var(--f-body); color: var(--tv-hi); opacity: 0; transition: opacity .3s; }
 #toast.show { opacity: .9; }
+/* soundbar restart: above the start-up and the idle black, so it is there with the TV's first picture */
+#sbar { position: fixed; left: 50%; top: 3.4vw; transform: translateX(-50%); padding: 1.3vw 2.6vw; border-radius: 1.4vw; z-index: 55; text-align: center;
+  background: #14120f; color: #eee6da; font: 600 2vw/1.3 var(--f-body); visibility: hidden; }
+#sbar span { display: block; margin-top: .3vw; font-size: 1.35vw; font-weight: 500; color: #bdb5a9; }
+#sbar.show { visibility: visible; }
 #error { position: fixed; left: 5vw; right: 5vw; top: 8vw; font: 400 1.2vw var(--f-mono); color: #c08a6a; display: none; }
 #error.show { display: block; }
 

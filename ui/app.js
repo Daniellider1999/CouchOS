@@ -205,6 +205,7 @@ const STR = {
     date: (d, D, M) => D[d.getDay()] + ', ' + d.getDate() + '. ' + M[d.getMonth()],
     hOpen: 'Öffnen', hBack: 'Zurück', hMenu: 'Anpassen', miniKick: 'Läuft gerade', miniFull: 'Vollbild', npKick: 'Läuft gerade · Spotify',
     npTitle: 'Titel', npVol: 'Lautstärke', langChanged: 'Sprache: Deutsch',
+    sbar: 'Soundbar startet neu', sbarSub: 'Der Fernseher wird kurz schwarz und geht von selbst wieder an',
     running: 'Läuft im Hintergrund · A zum Fortsetzen',
     npLyrics: 'Liedtext', lyrOn: 'Liedtext an', lyrOff: 'Liedtext aus', noLyrics: 'Kein Liedtext gefunden',
     albumAccRow: 'Akzent folgt Album', albumAccSub: 'solange Musik läuft, nimmt die Oberfläche die Farbe des Covers an',
@@ -302,6 +303,7 @@ const STR = {
     date: (d, D, M) => D[d.getDay()] + ', ' + d.getDate() + ' ' + M[d.getMonth()],
     hOpen: 'Open', hBack: 'Back', hMenu: 'Menu', miniKick: 'Now playing', miniFull: 'Full screen', npKick: 'Now playing · Spotify',
     npTitle: 'Track', npVol: 'Volume', langChanged: 'Language: English',
+    sbar: 'Soundbar is restarting', sbarSub: 'The TV goes dark for a few seconds and comes back by itself',
     running: 'Running in the background · A to continue',
     npLyrics: 'Lyrics', lyrOn: 'Lyrics on', lyrOff: 'Lyrics off', noLyrics: 'No lyrics found',
     albumAccRow: 'Accent follows album', albumAccSub: 'while music plays, the interface takes the colour of the cover',
@@ -1899,9 +1901,19 @@ function renderStatus() {
 }
 // TV just came on / switched to HDMI 4 (a scene by voice or from HA): count it as input, so the home screen
 // is visible at once instead of the idle-black OLED mode that waits for the first button press.
+// soundbar restart after a cold TV start (service: "soundbar"): say so before the TV goes dark
+let sbarOn = false;
+function soundbar(s) {
+  const on = !!(s.soundbar && !s.stream && !s.active), el = $('sbar');
+  if (on) { el.firstElementChild.textContent = tx('sbar'); el.lastElementChild.textContent = tx('sbarSub'); }
+  if (on === sbarOn) return;
+  sbarOn = on; el.classList.toggle('show', on);
+  invoke('ui_log', { msg: 'soundbar restart message ' + (on ? 'on' : 'off') + ` (TV ${s.tv})` }).catch(() => {});
+}
 let wasOnHdmi4 = null;
 function onStatus(s) {
   if (!s) return;
+  soundbar(s);
   const onHdmi4 = s.tv === 'on' && s.source === SETUP.input;
   if (onHdmi4 && wasOnHdmi4 === false) { lastInput = Date.now(); idle(); if (!np) playIntro(); }   // TV just switched to the Couch UI
   if (s.service) wasOnHdmi4 = onHdmi4;

@@ -245,6 +245,16 @@ function Get-TvVolume {
 $script:lastRefresh = [datetime]::MinValue
 function Refresh-Spotify { [void](Call-Service 'homeassistant' 'update_entity' $Entity); $script:lastRefresh = Get-Date }
 
+# Is a soundbar restart coming or running (own script that switches the TV off and on, setup.json ha.soundbar_*)? True from
+# the moment the automation waits for the starting TV until the TV is back on, so the launcher can announce it in time.
+$SoundbarTpl = 'false'
+if ($Setup.ha.soundbar_script) {
+  $ss = $Setup.ha.soundbar_script; $sa = $Setup.ha.soundbar_automation
+  $SoundbarTpl = "(is_state('$ss','on') and not (states('$Tv') not in ['off','unavailable','unknown'] and as_timestamp(states['$Tv'].last_changed,0) > as_timestamp(state_attr('$ss','last_triggered'),0)))"
+  if ($sa) { $SoundbarTpl += " or ((state_attr('$sa','current') or 0) > 0 and as_timestamp(state_attr('$sa','last_triggered'),0) > as_timestamp(state_attr('$ss','last_triggered'),0))" }
+}
+$script:soundbar = $false
+
 function Poll {
   $a = Get-Access
   if (-not $a -or -not $Setup.done) { $script:stateJson = $null; Set-Awake $false; return }
@@ -263,10 +273,10 @@ function Poll {
       $q = { param($t) "{{ " + $t + " }}" }
       $txt = @("is_state('$Tv','on') and state_attr('$Tv','source') == $(ConvertTo-Json $TvInput)", "states('script.$($Scenes.music)')", "states('script.$($Scenes.couch)')",
         "states('script.$($Scenes.gaming)')", "states('script.$($Scenes.off)')", "states('$Tv')", "state_attr('$Tv','source')",
-        "(states.weather | map(attribute='state') | list + [''])[0]", "states('script.$($Scenes.anime)')", "states('script.$($Scenes.youtube)')" | ForEach-Object { & $q $_ }) -join '|'
+        "(states.weather | map(attribute='state') | list + [''])[0]", "states('script.$($Scenes.anime)')", "states('script.$($Scenes.youtube)')", $SoundbarTpl | ForEach-Object { & $q $_ }) -join '|'
       $tpl = @{ template = $txt } | ConvertTo-Json -Compress
       $parts = $wt.UploadString("$HA/api/template", $tpl).Split('|')
-      $script:tvState = $parts[5]; $script:tvSource = $parts[6]; $script:weather = $parts[7]; $script:haAt = Get-Date
+      $script:tvState = $parts[5]; $script:tvSource = $parts[6]; $script:weather = $parts[7]; $script:soundbar = ($parts[10] -eq 'True'); $script:haAt = Get-Date
       $now = @{ hdmi4 = ($parts[0] -eq 'True'); spotify = $parts[1]; couch = $parts[2]; gaming = $parts[3]; feierabend = $parts[4]; anime = $parts[8]; youtube = $parts[9] }
       if ($now.gaming -eq 'on' -and $script:prevWake.gaming -ne 'on') { Start-Gaming }
       if ($now.feierabend -eq 'on' -and $script:prevWake.feierabend -ne 'on') { Stop-Gaming }
@@ -359,7 +369,7 @@ function Handle($ctx) {
     }
     '/ha/status' {
       $haOk = ($script:haAt -and ((Get-Date) - $script:haAt).TotalSeconds -lt 15)
-      $o = [ordered]@{ ha = [bool]$haOk; tv = $script:tvState; source = $script:tvSource; weather = $script:weather; gamepc = $script:gamepc; open_seq = $script:openSeq; spotify = $null }
+      $o = [ordered]@{ ha = [bool]$haOk; tv = $script:tvState; source = $script:tvSource; weather = $script:weather; gamepc = $script:gamepc; open_seq = $script:openSeq; soundbar = [bool]($haOk -and $script:soundbar); spotify = $null }
       if ($script:stateJson) {
         try {
           $s = $script:stateJson | ConvertFrom-Json
