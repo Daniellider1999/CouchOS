@@ -446,7 +446,7 @@ void main(){float w=fwidth(q.y);float b=body(q),s=scarf(q);
     if (T >= B.t) { tiles(C, TILES); const o = A; A = B; B = C; C = o; C.t = B.t + KEY; C.n = 0; }
     draw(opt.only); count++;
     // late pictures: one step less resolution (smooth beats sharp); looks at 3 s at a time
-    if (dt > 25) lateN++;
+    if (opt.busy && opt.busy()) lateN = bad = 0; else if (dt > 25) lateN++;   // a press may cost a picture: only moments of rest count
     if (count % 180 === 0) { bad = lateN > 8 ? bad + 1 : 0; if (bad > 1 && H > 1080 && !opt.fixed) { bad = 0; H = Math.max(1080, Math.round(H * .875 / 2) * 2); W = Math.round(H * 16 / 9); canvas.width = W; canvas.height = H; draw(); times.length = 0; long = 0; if (opt.onsize) opt.onsize(H); } lateN = 0; }
   }
   // measuring: real GPU time per picture (the read-back waits for the GPU)

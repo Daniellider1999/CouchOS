@@ -45,13 +45,13 @@ const svg = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]
 
 // ---------- preferences (per launcher, kept in WebView2 storage) ----------
 const ACC = [['Bernstein', '219,162,78'], ['Eisblau', '127,178,212'], ['Altrosa', '212,138,143'], ['Salbei', '143,181,154']];
-// wallpaper modes: 'live' (Horizont sky) | 'draw:<scene>' (ui/wanderer.js and ui/walls.js, drawn live, style Lichtspiel only) | 'scene:auto|meadow|town|ruins' (ui/scenes.js) | 'img:<group>' | 'rotate' | 'black'.
+// wallpaper modes: 'live' (Horizont sky) | 'draw:<scene>' (ui/wanderer.js, or loop-<id> = ui/loops.js; drawn live, style Lichtspiel only) | 'scene:auto|meadow|town|ruins' (ui/scenes.js) | 'img:<group>' | 'rotate' | 'black'.
 // Own files come from the wallpapers folder (pictures and video loops). Variants of one picture share a base name and
 // carry tags after "@": "field@night.mp4", "field@dusk@rain.jpg" (times: dawn, day, dusk, night; weather: clear,
 // clouds, fog, rain, snow, storm). The best match for the current light and weather is shown.
 let ownImages = [];
 const SCENE_MODES = ['scene:auto', 'scene:meadow', 'scene:town', 'scene:ruins'];
-const DRAWN = ['wanderer', 'eclipse', 'neon', 'garnet', 'feather', 'roof', 'green', 'glade', 'snow', 'halo', 'veil'].map(n => 'draw:' + n);
+const DRAWN = ['draw:wanderer'];
 const VIDEO_RE = /\.(mp4|webm)$/i;
 const fileBase = n => n.replace(/\.[^.]+$/, '').split('@')[0].trim();
 const fileTags = n => n.replace(/\.[^.]+$/, '').split('@').slice(1).map(s => s.trim().toLowerCase());
@@ -60,7 +60,7 @@ const fileGroups = () => [...new Set(ownImages.map(fileBase))];
 const MOODS = { rose: [214, 120, 140], ice: [110, 170, 215], violet: [150, 108, 205], ember: [215, 104, 72],
   teal: [56, 160, 150], amber: [219, 162, 78], silver: [150, 162, 195] };
 function wpModes() {
-  const g = fileGroups(), m = ['live', ...(licht() ? DRAWN : []), ...Object.keys(MOODS).map(k => 'live:' + k), ...SCENE_MODES, ...g.map(n => 'img:' + n)];
+  const g = fileGroups(), m = ['live', ...(licht() ? [...LOOP_LIST.map(l => 'draw:loop-' + l.id), ...DRAWN] : []), ...Object.keys(MOODS).map(k => 'live:' + k), ...SCENE_MODES, ...g.map(n => 'img:' + n)];
   if (g.length > 1) m.push('rotate');
   m.push('black');
   return m;
@@ -69,7 +69,7 @@ function wpLabel(m) {
   if (m === 'live') return tx('wpLive');
   if (m.startsWith('live:')) return tx('wpMood')[m.slice(5)] || m;
   if (m === 'black') return tx('wpBlack');
-  if (m.startsWith('draw:')) return tx('wpDraw')[m.slice(5)] || m;
+  if (m.startsWith('draw:')) return loopText(m, prefs.lang) || tx('wpDraw')[m.slice(5)] || m;
   if (m === 'rotate') return tx('wpRotate');
   if (m.startsWith('scene:')) return tx('wpScene')[m.slice(6)] || m;
   const n = m.slice(4), v = ownImages.filter(f => fileBase(f) === n).length;
@@ -147,7 +147,7 @@ const STR = {
     acc: { Bernstein: 'Bernstein', Eisblau: 'Eisblau', Altrosa: 'Altrosa', Salbei: 'Salbei' },
     layout: { dock: 'Dock unten', grid: 'Kachelraster', list: 'Seitenleiste' },
     wpLive: 'Horizont: Himmel live', wpBlack: 'Nur Schwarz', wpRotate: 'Eigene Bilder im Wechsel', wpImg: n => 'Eigenes: ' + n,
-    wpDraw: { wanderer: 'Wanderer · live gezeichnet', eclipse: 'Finsternis · live gezeichnet', neon: 'Neonregen · live gezeichnet', garnet: 'Granat · live gezeichnet', feather: 'Schwinge · live gezeichnet', roof: 'Dachterrasse · live gezeichnet', green: 'Gewächshaus · live gezeichnet', glade: 'Lichtung · live gezeichnet', snow: 'Schneehasen · live gezeichnet', halo: 'Ruine · live gezeichnet', veil: 'Schleier · live gezeichnet' },
+    wpDraw: { wanderer: 'Wanderer · live gezeichnet' },
     wpScene: { auto: 'Szenen: automatisch', meadow: 'Blumenwiese', town: 'Stilles Dorf', ruins: 'Alte Ruinen' },
     wpVariants: n => n + ' Varianten',
     wpMood: { rose: 'Himmel · Rosé', ice: 'Himmel · Eisblau', violet: 'Himmel · Violett', ember: 'Himmel · Glut',
@@ -245,7 +245,7 @@ const STR = {
     acc: { Bernstein: 'Amber', Eisblau: 'Ice blue', Altrosa: 'Old rose', Salbei: 'Sage' },
     layout: { dock: 'Dock at the bottom', grid: 'Tile grid', list: 'Sidebar' },
     wpLive: 'Horizont: live sky', wpBlack: 'Black only', wpRotate: 'Own pictures, rotating', wpImg: n => 'Own: ' + n,
-    wpDraw: { wanderer: 'Wanderer · drawn live', eclipse: 'Eclipse · drawn live', neon: 'Neon rain · drawn live', garnet: 'Garnet · drawn live', feather: 'Plume · drawn live', roof: 'Rooftop · drawn live', green: 'Greenhouse · drawn live', glade: 'Glade · drawn live', snow: 'Snow hares · drawn live', halo: 'Ruin · drawn live', veil: 'Veil · drawn live' },
+    wpDraw: { wanderer: 'Wanderer · drawn live' },
     wpScene: { auto: 'Scenes: automatic', meadow: 'Flower meadow', town: 'Quiet town', ruins: 'Old ruins' },
     wpVariants: n => n + ' variants',
     wpMood: { rose: 'Sky · rose', ice: 'Sky · ice blue', violet: 'Sky · violet', ember: 'Sky · ember',
@@ -2154,6 +2154,7 @@ function preloadNear() {
   }, 450);
 }
 async function refreshImages() {
+  await loadLoops();   // before anything is checked against the list of wallpapers
   try { ownImages = await invoke('wallpapers'); } catch (e) { ownImages = []; }
   // older settings named one file ("img:field.jpg"): map them to that file's group
   if (prefs.wpMode.startsWith('img:') && !wpModes().includes(prefs.wpMode)) prefs.wpMode = 'img:' + fileBase(prefs.wpMode.slice(4));

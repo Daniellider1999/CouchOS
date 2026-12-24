@@ -156,7 +156,7 @@ npm run build           # installer: src-tauri\target\release\bundle\nsis\
 
 | Folder | What's inside |
 |---|---|
-| `ui/` | The interface. `app.js` is the core, `licht.js` the default style, `scenes.js` the drawn landscapes, `wanderer.js` and `walls.js` the live wallpapers, `setup.*` the setup. |
+| `ui/` | The interface. `app.js` is the core, `licht.js` the default style, `scenes.js` the drawn landscapes, `wanderer.js` and `loops.js` the live wallpapers, `setup.*` the setup. |
 | `src-tauri/src/` | `main.rs` starts and watches apps, `pad.rs` and `hid.rs` read controllers, `tv.rs` talks to Home Assistant, `inapp.rs` drives Netflix, `wizard.rs` is the setup |
 | `src-tauri/defaults/` | Templates for the tiles and the Home Assistant scripts |
 | `nowplaying/` | PowerShell service that holds the Home Assistant sign-in |

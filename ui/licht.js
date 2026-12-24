@@ -643,26 +643,26 @@ function show(m, fade) {
   else if (pic(name).b === undefined) e.then(b => { if (!b && g === gen) { toast(tx('imgBad', name), 4000); } });
 }
 // ---------- drawn wallpapers (2026-12-22): the same rule as for films. A still at once, the living scene when the focus
-// rests. Two engines, each with its own canvas: Wanderer (ui/wanderer.js, 3D) and Walls (ui/walls.js, ten scenes from light
-// layers). A scene is prepared in the background and only draws while it can be seen. When it is left, its last picture
-// becomes its still, so coming back goes on exactly there.
-const ENG = { wanderer: {}, walls: {} }, engOf = n => ENG[n === 'wanderer' ? n : 'walls'], wallPics = new Map(), wallTried = new Set();
+// rests. Two engines, each with its own canvas: Wanderer (ui/wanderer.js, 3D) and Loops (ui/loops.js, animated paintings from the
+// wallpapers folder). A scene is prepared in the background and only draws while it can be seen. When it is left, its last
+// picture becomes its still, so coming back goes on exactly there.
+const isLoop = n => n.startsWith('loop-'), ENG = { wanderer: {}, loops: {} }, engOf = n => ENG[isLoop(n) ? 'loops' : 'wanderer'], wallPics = new Map(), wallTried = new Set();
 let wall = null, wallC = null, wallName = '', wallOn = false, wallT = 0;      // the one on screen (or on its way out)
 const wallLog = msg => invoke('ui_log', { msg: 'wallpaper ' + msg }).catch(() => {});
 const wallNames = () => [...new Set([null, ...tiles].map(t => wpFor(t)).filter(m => m.startsWith('draw:')).map(m => m.slice(5)))];
 function wallStill(n) {                              // picture, or the promise of one
-  let e = wallPics.get(n); if (!e) { e = fetch(n === 'wanderer' ? 'wanderer.jpg' : `walls/${n}.jpg`).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(createImageBitmap).then(b => { if (wallPics.get(n) === e) wallPics.set(n, b); return b; }).catch(() => { if (wallPics.get(n) === e) wallPics.delete(n); return null; }); wallPics.set(n, e); }
+  let e = wallPics.get(n); if (!e) { e = fetch(isLoop(n) ? loopFile(n.slice(5) + '\\still.jpg') : 'wanderer.jpg').then(r => { if (!r.ok) throw 0; return r.blob(); }).then(createImageBitmap).then(b => { if (wallPics.get(n) === e) wallPics.set(n, b); return b; }).catch(() => { if (wallPics.get(n) === e) wallPics.delete(n); return null; }); wallPics.set(n, e); }
   return e;
 }
 function engine(n) {
-  const e = engOf(n), kind = e === ENG.walls ? 'walls' : 'wanderer'; if (e.p) return e.p;
-  setup(); const c = e.c = document.createElement('canvas'), key = kind === 'walls' ? 'wallsH' : 'wallH'; c.style.visibility = 'hidden'; vid.after(c);
+  const e = engOf(n), kind = Object.keys(ENG).find(k => ENG[k] === e); if (e.p) return e.p;
+  setup(); const c = e.c = document.createElement('canvas'), key = kind === 'loops' ? 'loopsH' : 'wallH'; c.style.visibility = 'hidden'; vid.after(c);
   c.addEventListener('webglcontextlost', () => { if (c !== e.c) return; wallLog(kind + ': graphics reset, starting again'); dropWall(e); if (curWp.startsWith('draw:') && engOf(curWp.slice(5)) === e) { const m = curWp; curWp = ''; setTimeout(() => { if (!curWp) show(m, false); }, 2000); } });
-  const opt = { height: prefs[key] || 1440, quality: .5, speed: wpSpeed(), onsize: h => { prefs[key] = h; savePrefs(); wallLog(`${kind}: pictures came late, ${h} lines from now on`); } };
+  const opt = { busy: () => Date.now() - lastInput < 5000, height: prefs[key] || 1440, quality: .5, speed: wpSpeed(), fps: kind === 'loops' ? prefs.loopsFps || 120 : 60, onslow: f => { prefs.loopsFps = f; savePrefs(); wallLog(`${kind}: ${f} pictures a second from now on, evenly`); }, onsize: h => { prefs[key] = h; savePrefs(); wallLog(`${kind}: pictures came late, ${h} lines from now on`); } };
   const p = e.p = new Promise((ok, no) => {
-    let w = null, up = kind === 'walls'; const go = () => { if (w && up) { w.stop(); if (c !== e.c) { w.destroy(); return no('gone'); } e.w = w; wallLog(kind + ': ready'); ok(w); } };
+    let w = null, up = kind !== 'wanderer'; const go = () => { if (w && up) { w.stop(); if (c !== e.c) { w.destroy(); return no('gone'); } e.w = w; wallLog(kind + ': ready'); ok(w); } };
     opt.onready = () => { up = true; setTimeout(go); };
-    (kind === 'walls' ? Walls : Wanderer)(c, opt).then(x => { if (!x) throw 'no WebGL2'; w = x; if (!up) w.start(); go(); }).catch(no);
+    (kind === 'loops' ? Loops : Wanderer)(c, opt).then(x => { if (!x) throw 'no WebGL2'; w = x; if (!up) w.start(); go(); }).catch(no);
   });
   p.catch(x => { if (x !== 'gone') wallLog(`${kind}: ${x.message || x}`); });
   return p;
@@ -670,7 +670,7 @@ function engine(n) {
 const makeWall = n => engine(n).then(w => (w.prepare ? w.prepare(n).then(() => w, x => { if (x !== 'gone') wallLog(`${n}: ${x.message || x}`); throw x; }) : w));
 function dropWall(e) {
   if (!e) return Object.values(ENG).forEach(x => dropWall(x));
-  const { w, c } = e; e.p = e.w = e.c = null; if (e === ENG.walls) wallTried.clear();
+  const { w, c } = e; e.p = e.w = e.c = null; if (e !== ENG.wanderer) wallTried.clear();
   if (c && c === wallC) { clearTimeout(wallT); wallT = 0; wall = wallC = null; wallName = ''; wallOn = false; }
   if (w) w.destroy(); if (c) c.remove();
 }
@@ -698,10 +698,10 @@ async function wallLive(n, g) {
 }
 // asked on every screen refresh: draws only while the wallpaper can be seen
 function hold(still) { if (!wall || !licht() || !wallOn) return; wall.speed = wpSpeed(); if (still) { if (wall.running) wall.stop(); } else if (!wall.running) wall.start(); }
-// prepare one scene at a time while nothing else happens (the first three of the row; the others load when the focus rests)
+// prepare one scene at a time while nothing else happens (Wanderer and the first painting; the others load when the focus rests)
 setInterval(() => {
   if (!licht() || np || lib || launching || status.stream || Date.now() - lastInput < 8000) return;
-  const n = wallNames(), k = [...n.filter(x => x === 'wanderer'), ...n.filter(x => x !== 'wanderer').slice(0, 3)].find(x => !wallTried.has(x)); if (k) { wallTried.add(k); makeWall(k).catch(() => {}); }
+  const n = wallNames(), k = [...n.filter(x => x === 'wanderer'), ...n.filter(isLoop).slice(0, 1)].find(x => !wallTried.has(x)); if (k) { wallTried.add(k); makeWall(k).catch(() => {}); }
 }, 3000);
 let wallN = 0; setInterval(() => { if (wallOn && wall.running && wallN++ % 30 === 1) { const s = wall.stats(); if (s) wallLog(`${wallName} ${wall.height} lines: ${s.fps} fps, 99 % within ${s.p99} ms, worst ${s.max} ms, late ${s.late}`); wall.reset(); } }, 10000);
 

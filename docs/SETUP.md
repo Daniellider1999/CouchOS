@@ -29,6 +29,7 @@ Couch OS opens other apps, it doesn't include them. Install only what you'll use
 | Gaming, Moonlight | [Moonlight](https://moonlight-stream.org) on this PC, [Sunshine](https://github.com/LizardByte/Sunshine) or [Apollo](https://github.com/ClassicOldSong/Apollo) on the gaming PC |
 | Anime | [Seanime](https://seanime.app) and [MPV](https://mpv.io) |
 | Own videos as wallpaper | ffmpeg: `winget install Gyan.FFmpeg` |
+| Animated paintings as wallpaper | [`dev/painting.py`](../dev/painting.py) makes one from a short film of your own; it then shows up under tile → X → Wallpaper |
 
 Netflix, Prime Video and Live TV need nothing extra.
 
