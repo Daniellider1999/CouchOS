@@ -3,10 +3,10 @@
     python dev/painting.py NAME "Title" calm.mp4 [big.mp4]  [--folder DIR] [--rate 24]
 
 calm.mp4 loops all the time; big.mp4 (optional) is played every now and then. Every film must end on the picture it starts
-with, and both must share that picture. A few seconds are enough: 8 s at 24 pictures a second take about 340 MB on the disk
-and in graphics memory. Needs ffmpeg, and: pip install numpy opencv-python pillow
+with, and both must share that picture. A few seconds are enough: 8 s at 24 pictures a second take about 390 MB on the disk.
+Needs ffmpeg, and: pip install numpy opencv-python pillow
 """
-import argparse, glob, gzip, json, os, re, subprocess, tempfile
+import argparse, glob, json, os, re, subprocess, tempfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import cv2, numpy as np
 from PIL import Image
@@ -71,8 +71,7 @@ def main():
     after = lambda i: 0 if i in (first - 1, n - 1) else i + 1
     with ThreadPoolExecutor(4) as pool:
         moves = list(pool.map(lambda i: flow(small[i], small[after(i)]), range(n)))
-    with open(f'{out}/flow.gz', 'wb') as f:
-        f.write(gzip.compress(np.stack([v for _, v in moves]).tobytes(), 6))
+    np.stack([v for _, v in moves]).tofile(f'{out}/flow.bin')
     meta = {'n': n, 'w': W, 'h': H, 'fw': FW, 'fh': FH, 'fps': a.rate, 's': [round(s, 6) for s, _ in moves]}
     if len(parts) == 2:
         sec = first / a.rate

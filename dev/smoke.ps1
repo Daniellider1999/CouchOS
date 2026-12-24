@@ -67,6 +67,7 @@ try {
 
   # 4. an update: download, check, install over the running version, start again; the autostart stays
   $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }          # a fresh account may not have the key yet
   Set-ItemProperty $run 'CouchOS Launcher' "`"$exe`""
   Stop-Process -Id $p.Id -Force; Start-Sleep 2
   $feed = Start-Process node -PassThru -WindowStyle Hidden -ArgumentList 'dev\update-feed.mjs', "`"$($setup.FullName)`""

@@ -7,9 +7,9 @@
 - New live wallpaper **Wanderer** (style Lichtspiel): a 3D landscape that is drawn live instead of played, with rolling
   clouds, grass in the wind and a traveller. It never repeats and lowers its own resolution when a PC is too slow.
 - New kind of live wallpaper, **animated paintings** (style Lichtspiel): a hand-drawn style loop that rests calmly and now and
-  then plays its big moment. Every picture lies ready in graphics memory and the movement in between is calculated for each
-  screen refresh, so no video is played and nothing hitches. Make your own from a short film with
-  [`dev/painting.py`](dev/painting.py).
+  then plays its big moment. The pictures go straight to the graphics chip and the movement in between is calculated for
+  each screen refresh, so no video is played. Make your own from a short film with [`dev/painting.py`](dev/painting.py).
+- Live wallpapers draw nothing while an app is in front, and give their memory back after 20 seconds.
 - Fixed: a controller falling asleep (15 min without a press) drops out and comes back for about 3 s. That counted as
   switching it on: the TV went on by itself and off again 10 s later.
 - Fixed: the Xbox button was ignored for up to 45 s after such a start, right after "Turn off", and when the TV had missed

@@ -1,10 +1,13 @@
-// Animated paintings (2026-12-23): own wallpapers whose pictures were drawn one by one. Every picture of the loop lies
-// compressed in graphics memory (BC4 brightness, BC5 colour at half size), and for each screen refresh the picture between
-// two of them is calculated along the motion. So it moves at the screen's own rate, without a video or a decoder.
-// Made with dev/painting.py. Files: wallpapers\loops\index.json = [{"id","en","de"}] and wallpapers\loops\<id>\ meta.json, flow.gz, frames.bin, still.jpg.
+// Animated paintings (2026-12-23): own wallpapers whose pictures were drawn one by one. Every picture lies compressed for the
+// graphics chip on the disk (BC4 brightness, BC5 colour at half size), and for each screen refresh the picture between two
+// of them is calculated along the motion. So it moves at the screen's own rate, without a video or a decoder.
+// Only the pictures of the calm part and the next moment are in graphics memory (2026-12-24): a second thread reads ahead, one
+// picture per refresh goes over (2 ms). Before, a whole painting was loaded first: 450 MB, and up to 0.6 s of standstill.
+// Made with dev/painting.py. Files: wallpapers\loops\index.json = [{"id","en","de"}] and wallpapers\loops\<id>\ meta.json,
+// frames.bin (brightness, colour of picture 0, 1, ...), flow.bin (their motion), still.jpg.
 // A painting can rest: meta.clips = [{from, n, t, len}, ...], the first one is the calm idle part, the second the big moment.
-// Both start and end on the same picture; t = second of each picture, so that the movement never brakes to a stop there. meta.first = idle rounds before the first big moment, meta.pause = rounds between.
-// Same handle as Wanderer(). One loop stays in graphics memory (about 360 MB), a second one only while they change.
+// Both start and end on the same picture; t = second of each picture, so that the movement never brakes to a stop there.
+// meta.first = idle rounds before the first big moment, meta.pause = rounds between. Same handle as Wanderer().
 let LOOP_LIST = [];
 const loopFile = f => window.__TAURI__.core.convertFileSrc(WP_DIR + 'loops\\' + f);
 const loopText = (m, lang) => { const l = LOOP_LIST.find(x => 'draw:loop-' + x.id === m); return l ? l[lang] || l.en || l.id : ''; };
@@ -24,6 +27,15 @@ function loopAt(m, t) {
   return at(A, t);
 }
 const loopTime = {};                                 // where each one was left
+// reads pictures in its own thread: [number, folder, first picture, how many, bytes per picture, bytes of its motion]
+// (the app hands out at most 1000 KB per request: three pieces at a time)
+const LOOP_READ = `const MAX = 1024000;
+const part = async (f, a, n) => {
+  const out = new Uint8Array(n); let at = 0;
+  const one = async () => { while (at < n) { const o = at, k = Math.min(MAX, n - o); at += k; const r = await fetch(f, { headers: { range: 'bytes=' + (a + o) + '-' + (a + o + k - 1) } }); if (r.status !== 206) throw new Error(r.status + ' ' + f); const b = await r.arrayBuffer(); if (b.byteLength !== k) throw new Error('file too short'); out.set(new Uint8Array(b), o); } };
+  await Promise.all([one(), one(), one()]); return out.buffer;
+};
+onmessage = async e => { const [k, frames, flow, at, n, size, fs] = e.data; try { const [a, b] = await Promise.all([part(frames, at * size, n * size), part(flow, at * fs, n * fs)]); postMessage([k, a, b], [a, b]); } catch (x) { postMessage([k, null, String(x)]); } };`;
 async function Loops(canvas, opt = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
   if (!gl) return null;
@@ -31,79 +43,104 @@ async function Loops(canvas, opt = {}) {
   let H = opt.height || 1440, W = Math.round(H * 16 / 9); canvas.width = W; canvas.height = H;
   const P = gl.createProgram();
   for (const [k, src] of [[gl.VERTEX_SHADER, 'void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'], [gl.FRAGMENT_SHADER, `
-precision highp float;precision highp sampler2DArray;
-uniform sampler2DArray Y,C,F;uniform vec2 R;uniform float a,b,u,s;out vec4 o;
-vec3 px(vec2 p,float l){return vec3(textureLod(Y,vec3(p,l),0.).r,textureLod(C,vec3(p,l),0.).rg-128./255.);}
-void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R;vec4 f=textureLod(F,vec3(p,a),0.)*s;
- vec2 A=textureLod(F,vec3(p-f.xy*u,a),0.).xy*s,B=textureLod(F,vec3(p-f.zw*(1.-u),a),0.).zw*s;
- vec3 c0=px(p-A*u,a),c1=px(p-B*(1.-u),b);
+precision highp float;precision highp sampler2D;
+uniform sampler2D Y0,C0,F,Y1,C1;uniform vec2 R;uniform float u,s;out vec4 o;
+void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R;vec4 f=textureLod(F,p,0.)*s;
+ vec2 A=textureLod(F,p-f.xy*u,0.).xy*s,B=textureLod(F,p-f.zw*(1.-u),0.).zw*s,q=p-A*u,r=p-B*(1.-u);
+ vec3 c0=vec3(textureLod(Y0,q,0.).r,textureLod(C0,q,0.).rg-128./255.),c1=vec3(textureLod(Y1,r,0.).r,textureLod(C1,r,0.).rg-128./255.);
  // where the two motions disagree: switch over quicker instead of showing both
  float e=length(A+B)*R.x,d=abs(c0.x-c1.x),w=mix(u,smoothstep(.3,.7,u),smoothstep(2.,10.,e)*smoothstep(.05,.2,d));
- vec3 c=mix(c0,c1,w),r=vec3(c.x+1.5748*c.z,c.x-.1873*c.y-.4681*c.z,c.x+1.8556*c.y);
- float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));o=vec4(r+(n-.5)/255.,1);}`]]) {
+ vec3 c=mix(c0,c1,w),x=vec3(c.x+1.5748*c.z,c.x-.1873*c.y-.4681*c.z,c.x+1.8556*c.y);
+ float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));o=vec4(x+(n-.5)/255.,1);}`]]) {
     const h = gl.createShader(k); gl.shaderSource(h, '#version 300 es\n' + src); gl.compileShader(h); gl.attachShader(P, h);
   }
   gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('shader: ' + gl.getProgramInfoLog(P));
-  const u = {}; for (const k of ['Y', 'C', 'F', 'R', 'a', 'b', 'u', 's']) u[k] = gl.getUniformLocation(P, k);
+  const u = {}; for (const k of ['Y0', 'C0', 'F', 'Y1', 'C1', 'R', 'u', 's']) u[k] = gl.getUniformLocation(P, k);
   const wait = () => new Promise(r => (document.hidden ? setTimeout(r, 16) : requestAnimationFrame(r)));
-  const free = r => { for (const t of r.tex) gl.deleteTexture(t); };
-  const scenes = new Map(); let cur = null, dead = false;
+  let cur = null, next = null, dead = false, clock = 0, asked = 0;
   const gone = () => dead || gl.isContextLost();
-  function array(format, w, h, n) {
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, format, w, h, n);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
-    return t;
+  // ---------- places in graphics memory: one picture each, used again and again ----------
+  const FMT = [X.COMPRESSED_RED_RGTC1_EXT, X.COMPRESSED_RED_GREEN_RGTC2_EXT, gl.RGBA8_SNORM], free = [];
+  function place(m) {
+    const k = free.findIndex(p => p.w === m.w && p.h === m.h && p.fw === m.fw && p.fh === m.fh); if (k >= 0) return free.splice(k, 1)[0];
+    while (free.length) wipe(free.pop());
+    const p = { w: m.w, h: m.h, fw: m.fw, fh: m.fh };
+    p.tex = [[m.w, m.h], [m.w / 2, m.h / 2], [m.fw, m.fh]].map(([w, h], i) => {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, FMT[i], w, h);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return t;
+    });
+    return p;
   }
-  const get = async (f, o) => { const r = await fetch(loopFile(f), o); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
-  async function build(name) {
-    const id = name.slice(5), m = await (await get(id + '\\meta.json')).json(), y = m.w * m.h / 2, c = y / 2, size = y + c, all = size * m.n;
-    const fl = new Int8Array(await new Response((await get(id + '\\flow.gz')).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-    if (gone()) throw 'gone';
-    const r = { name, m, t: loopTime[name] || 0, tex: [array(X.COMPRESSED_RED_RGTC1_EXT, m.w, m.h, m.n), array(X.COMPRESSED_RED_GREEN_RGTC2_EXT, m.w / 2, m.h / 2, m.n), array(gl.RGBA8_SNORM, m.fw, m.fh, m.n)] };
-    try {
-      const fs = m.fw * m.fh * 4; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      const buf = new Uint8Array(size); let at = 0, fill = 0, i = 0;
-      while (at < all) {                             // read in pieces, one picture per screen refresh: nothing else stutters
-        const q = await get(id + '\\frames.bin', { headers: { range: `bytes=${at}-${Math.min(all, at + (4 << 20)) - 1}` } });
-        if (q.status !== 206) throw new Error('no partial reads'); let v = new Uint8Array(await q.arrayBuffer()); if (!v.length) throw new Error('file too short'); at += v.length;
-        while (v.length) {
-          const k = Math.min(v.length, size - fill); buf.set(v.subarray(0, k), fill); fill += k; v = v.subarray(k); if (fill < size) break;
-          if (!opt.now) await wait(); if (gone()) throw 'gone';
-          gl.bindTexture(gl.TEXTURE_2D_ARRAY, r.tex[0]); gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, m.w, m.h, 1, X.COMPRESSED_RED_RGTC1_EXT, buf.subarray(0, y));
-          gl.bindTexture(gl.TEXTURE_2D_ARRAY, r.tex[1]); gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, m.w / 2, m.h / 2, 1, X.COMPRESSED_RED_GREEN_RGTC2_EXT, buf.subarray(y));
-          gl.bindTexture(gl.TEXTURE_2D_ARRAY, r.tex[2]); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, m.fw, m.fh, 1, gl.RGBA, gl.BYTE, fl.subarray(i * fs, (i + 1) * fs));
-          fill = 0; i++;
-        }
-      }
-      if (gl.getError() === gl.OUT_OF_MEMORY) throw new Error('not enough graphics memory');
-    } catch (e) { if (!gl.isContextLost()) free(r); throw e; }
-    return r;
-  }
-  async function use(name) {
-    let s = scenes.get(name);
-    if (!s) {
-      for (const [k, v] of scenes) if (v.r && v.r !== cur) { free(v.r); scenes.delete(k); }
-      s = { w: build(name) }; scenes.set(name, s); s.w.catch(() => { if (scenes.get(name) === s) scenes.delete(name); });
+  const wipe = p => { for (const t of p.tex) gl.deleteTexture(t); };
+  function empty(s) { if (!s) return; s.out = true; for (const p of s.have.values()) free.push(p); s.have.clear(); s.box.length = 0; }
+  // ---------- reading ahead ----------
+  const reader = new Worker(URL.createObjectURL(new Blob([LOOP_READ], { type: 'text/javascript' }))), jobs = new Map();
+  reader.onmessage = e => {
+    const [k, a, b] = e.data, j = jobs.get(k); jobs.delete(k); if (!j) return; const s = j.s; s.busy--;
+    for (let i = 0; i < j.n; i++) s.asked.delete(j.at + i);
+    if (!a) { s.bad = (s.bad || 0) + 1; s.error = b; s.retry = performance.now() + 1000 * s.bad; return; }
+    s.bad = 0; if (s.out) return;
+    for (let i = 0; i < j.n; i++) s.box.push([j.at + i, new Uint8Array(a, i * s.size, s.size), new Int8Array(b, i * s.fs, s.fs)]);
+  };
+  const AHEAD = .7, STEP = 1 / 30;                   // seconds that are always ready
+  function soon(s) { const l = []; for (let x = 0; x < AHEAD; x += STEP) { const [i, n] = loopAt(s.m, s.t + x * Math.max(1, speed)); if (!l.includes(i)) l.push(i); if (!l.includes(n)) l.push(n); } return l; }
+  function feed(s, most) {                           // ask for what is missing, take over what has arrived
+    const l = soon(s); clock++; for (const i of l) { const p = s.have.get(i); if (p) p.used = clock; }
+    if (s.busy < 2 && !(s.retry > performance.now())) for (const i of l) {
+      if (s.have.has(i) || s.asked.has(i)) continue;
+      let n = 1; while (n < 4 && l.includes(i + n) && !s.have.has(i + n) && !s.asked.has(i + n)) n++;
+      for (let k = 0; k < n; k++) s.asked.add(i + k); s.busy++; const k = ++asked; jobs.set(k, { s, at: i, n });
+      reader.postMessage([k, new URL(loopFile(s.id + '\\frames.bin'), location.href).href, new URL(loopFile(s.id + '\\flow.bin'), location.href).href, i, n, s.size, s.fs]);
+      if (s.busy > 1) break;
     }
-    if (s.r) return s.r;
-    loading++; try { return (s.r = await s.w); } finally { loading--; }
+    for (; most > 0 && s.box.length; most--) {
+      const [i, d, f] = s.box.shift(), m = s.m; let p;
+      if (s.have.size < s.keep) p = place(m); else { let old = -1, u = Infinity; for (const [k, v] of s.have) if (v.used < u) { u = v.used; old = k; } p = s.have.get(old); s.have.delete(old); }
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); const y = m.w * m.h / 2;
+      gl.bindTexture(gl.TEXTURE_2D, p.tex[0]); gl.compressedTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, m.w, m.h, FMT[0], d.subarray(0, y));
+      gl.bindTexture(gl.TEXTURE_2D, p.tex[1]); gl.compressedTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, m.w / 2, m.h / 2, FMT[1], d.subarray(y));
+      gl.bindTexture(gl.TEXTURE_2D, p.tex[2]); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, m.fw, m.fh, gl.RGBA, gl.BYTE, f);
+      p.used = clock; s.have.set(i, p);
+    }
   }
+  const ready = (s, t) => { const [i, n] = loopAt(s.m, t); return s.have.has(i) && s.have.has(n); };
+  async function use(name) {
+    if (cur && cur.name === name) return cur;
+    if (!next || next.name !== name) {
+      if (next) empty(next); const s = next = { name, id: name.slice(5), t: loopTime[name] || 0, have: new Map(), asked: new Set(), box: [], busy: 0 };
+      s.w = (async () => {
+        const r = await fetch(loopFile(s.id + '\\meta.json')); if (!r.ok) throw new Error(s.id + ' ' + r.status); const m = s.m = await r.json();
+        s.size = m.w * m.h * 3 / 4; s.fs = m.fw * m.fh * 4;
+        s.keep = Math.min(m.n, opt.keep || (m.clips ? m.clips[0].n : 0) + 26);
+        while (!(ready(s, s.t) && ready(s, s.t + .25))) {
+          if (gone() || s.out) throw 'gone'; if (s.bad > 3) throw new Error(s.error);
+          feed(s, 1); await wait();
+        }
+        if (gl.getError() === gl.OUT_OF_MEMORY) throw new Error('not enough graphics memory');
+        return s;
+      })();
+      s.w.catch(() => { empty(s); if (next === s) next = null; });
+    }
+    return next.w;
+  }
+  function take(s) { if (cur !== s) { empty(cur); cur = s; } if (next === s) next = null; }
   function draw() {
-    if (!cur) return; const { m, tex } = cur, [i, next, part] = loopAt(m, cur.t);
-    gl.viewport(0, 0, W, H); gl.useProgram(P); tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); }); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(u.Y, 0); gl.uniform1i(u.C, 1); gl.uniform1i(u.F, 2); gl.uniform2f(u.R, W, H); gl.uniform1f(u.a, i); gl.uniform1f(u.b, next); gl.uniform1f(u.u, part); gl.uniform1f(u.s, m.s[i]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!cur) return; const [i, n, part] = loopAt(cur.m, cur.t), a = cur.have.get(i), b = cur.have.get(n); if (!a || !b) return;
+    gl.viewport(0, 0, W, H); gl.useProgram(P); [a.tex[0], a.tex[1], a.tex[2], b.tex[0], b.tex[1]].forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.activeTexture(gl.TEXTURE0);
+    ['Y0', 'C0', 'F', 'Y1', 'C1'].forEach((k, j) => gl.uniform1i(u[k], j)); gl.uniform2f(u.R, W, H); gl.uniform1f(u.u, part); gl.uniform1f(u.s, cur.m.s[i]); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   // every screen refresh; when pictures keep coming late, every 2nd one, and after that fewer lines.
   // Only moments of rest count: a press or a painting being loaded may cost a picture, that says nothing about the PC
-  const times = [], gaps = []; let speed = opt.speed || 1, fps = opt.fps || 120, raf = 0, last = 0, lastRaf = 0, long = 0, every = 1, tick = 0, seen = 0, lateN = 0, loading = 0, bad = 0, hz = 60;
+  const times = [], gaps = []; let speed = opt.speed || 1, fps = opt.fps || 120, raf = 0, rest = 0, last = 0, lastRaf = 0, long = 0, every = 1, tick = 0, seen = 0, lateN = 0, held = 0, bad = 0, hz = 60;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (lastRaf) { gaps.push(now - lastRaf); if (gaps.length >= 40) { hz = 1000 / gaps.sort((a, b) => a - b)[20]; every = Math.max(1, Math.round(hz / fps - .1)); gaps.length = 0; } } lastRaf = now;
     if (++tick % every) return;
     const dt = last ? now - last : 0, late = dt > 1600 * every / hz; last = now;
-    if (dt) { times.push(dt); if (times.length > 1200) times.shift(); if (late) { long++; lateN++; } cur.t += Math.min(dt, 100) / 1000 * speed; loopTime[cur.name] = cur.t; }
-    draw();
-    if (loading || opt.busy && opt.busy()) { seen = lateN = bad = 0; return; }
+    if (dt) { times.push(dt); if (times.length > 1200) times.shift(); if (late) { long++; lateN++; } const t = cur.t + Math.min(dt, 100) / 1000 * speed; if (ready(cur, t)) loopTime[cur.name] = cur.t = t; else held++; }
+    draw(); feed(cur, 1);
+    if (next || opt.busy && opt.busy()) { seen = lateN = bad = 0; return; }
     if (++seen % 300 === 0) {
       bad = lateN > 15 ? bad + 1 : 0; lateN = 0;
       if (bad > 1 && !opt.fixed) {
@@ -115,11 +152,13 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R;vec4 f=textureLod(F
     }
   }
   return {
-    gl, draw, times, prepare: use, async use(name) { cur = await use(name); return this; },
-    show(name) { const s = scenes.get(name); if (!s || !s.r) return false; cur = s.r; return true; },
-    get name() { return cur && cur.name; }, start() { if (!raf && cur) { last = lastRaf = 0; raf = requestAnimationFrame(frame); } }, stop() { cancelAnimationFrame(raf); raf = 0; },
-    get running() { return !!raf; }, get height() { return H; }, get held() { return scenes.size; }, set speed(v) { speed = v; }, get T() { return cur ? cur.t : 0; }, set T(v) { if (cur) cur.t = v; }, reset() { times.length = 0; long = 0; },
+    gl, draw, times, prepare: use, async use(name) { take(await use(name)); return this; },
+    show(name) { if (cur && cur.name === name) return true; if (!next || next.name !== name || !ready(next, next.t)) return false; take(next); return true; },
+    get name() { return cur && cur.name; }, start() { clearTimeout(rest); if (!raf && cur) { last = lastRaf = 0; raf = requestAnimationFrame(frame); } },
+    // out of sight for a while (an app, a game stream): give the memory back; it is there again within a few pictures
+    stop() { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); if (!dead) rest = setTimeout(() => { if (raf || gone()) return; if (cur) { empty(cur); cur.out = false; } while (free.length) wipe(free.pop()); }, 20000); },
+    get running() { return !!raf; }, get height() { return H; }, get held() { return (cur ? cur.have.size : 0) + (next ? next.have.size : 0) + free.length; }, get waited() { return held; }, set speed(v) { speed = v; }, get T() { return cur ? cur.t : 0; }, set T(v) { if (cur) cur.t = v; }, reset() { times.length = 0; long = 0; },
     stats() { const s = [...times].sort((a, b) => a - b), n = s.length; return n ? { fps: +(1000 / (s.reduce((a, b) => a + b) / n)).toFixed(1), median: +s[n >> 1].toFixed(2), p99: +s[Math.floor(n * .99)].toFixed(2), max: +s[n - 1].toFixed(1), late: long, frames: n } : null; },
-    destroy() { dead = true; this.stop(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
+    destroy() { dead = true; this.stop(); clearTimeout(rest); reader.terminate(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
   };
 }
