@@ -243,10 +243,11 @@ fn tv_off_is_sent_once() {
     assert!(off_once(&mut l, true, s(20))); // and off on purpose
 }
 
+/// when Couch OS last sent "TV off"; None once another scene ran after it
+static LAST_OFF: Mutex<Option<Instant>> = Mutex::new(None);
 fn ha_run(np: &str, script: &str) -> Result<(), String> {
     // "TV off" sent twice within seconds switches an LG back on, into its own black screen saver (2026-12-19 14:46:
     // screen off and controller off, 4 s apart): the second one is dropped, unless a scene switched it on in between
-    static LAST_OFF: Mutex<Option<Instant>> = Mutex::new(None);
     if !setup::get().ha.enabled {
         return Err("Home Assistant ist nicht eingerichtet".into());
     }
@@ -1739,6 +1740,10 @@ fn controller_off_tv_off(sh: &Arc<Shared>) {
         log(&format!("controller off: TV stays (hdmi4={tv_hdmi4} stream={stream} app={app_open} home={home} music={music})"));
         return;
     }
+    if LAST_TV_WAKE.lock().unwrap().map_or(false, |t| t.elapsed() < Duration::from_secs(60)) {
+        log("controller off right after switching the TV on (dropout, weak battery): TV stays");
+        return;
+    }
     let since = sh.last_input.lock().unwrap().elapsed();
     if slept_by_itself(since) {
         log(&format!("controller off by itself ({} min without a press): TV stays", since.as_secs() / 60));
@@ -2034,16 +2039,53 @@ fn tv_elsewhere(sh: &Shared) -> bool {
     if !setup::get().ha.enabled {
         return false;
     }
+    if going_off() {
+        return true;   // "TV off" is on its way, the status still says on
+    }
     let s = sh.status.lock().unwrap();
     let tv = s.get("tv").and_then(|v| v.as_str()).unwrap_or("");
     let on_hdmi4 = tv == "on" && s.get("source").and_then(|v| v.as_str()) == Some(setup::get().ha.input.as_str());
     s.get("service").and_then(|v| v.as_bool()) == Some(true) && !on_hdmi4
 }
 
-/// Controller switched on, or Guide pressed, while the TV is off or on another input:
-/// run Szene Couch (TV on -> HDMI 4), like "Alexa, Couch-Modus". Never during a stream, at most every 45 s.
+/// "TV off" was sent a moment ago: Home Assistant reports the TV as on for up to 5 s more
+fn going_off() -> bool {
+    LAST_OFF.lock().unwrap().map_or(false, |t| t.elapsed() < GOING_OFF)
+}
+const GOING_OFF: Duration = Duration::from_secs(8);
+
 static LAST_TV_WAKE: Mutex<Option<Instant>> = Mutex::new(None);
-fn wake_tv(sh: &Arc<Shared>, why: &str) {
+/// last time the status said that the TV is on (status_loop)
+static TV_SEEN_ON: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// May the TV be switched on (again)? Normally at most every 45 s, because it takes up to 30 s to start. Not counted:
+/// a wake before the last "TV off". A press of the Xbox button on a TV that never came on may try again after 15 s.
+fn wake_again(now: Instant, wake: Option<Instant>, off: Option<Instant>, seen_on: Option<Instant>, press: bool) -> bool {
+    let Some(w) = wake else { return true };
+    if off.map_or(false, |o| o > w) {
+        return true;
+    }
+    let came_on = seen_on.map_or(false, |t| t > w);
+    now.saturating_duration_since(w) >= Duration::from_secs(if press && !came_on { 15 } else { 45 })
+}
+
+#[cfg(test)]
+#[test]
+fn xbox_button_wakes_the_tv_again() {
+    let t = Instant::now();
+    let s = |n| t + Duration::from_secs(n);
+    assert!(wake_again(s(0), None, None, None, true));
+    assert!(!wake_again(s(5), Some(s(0)), None, None, true)); // still starting
+    assert!(wake_again(s(16), Some(s(0)), None, None, true)); // it did not come on
+    assert!(!wake_again(s(16), Some(s(0)), None, None, false));
+    assert!(!wake_again(s(38), Some(s(0)), None, Some(s(28)), true)); // the soundbar reset after a cold start
+    assert!(wake_again(s(12), Some(s(0)), Some(s(11)), Some(s(4)), true)); // switched off since
+    assert!(!wake_again(s(14), Some(s(12)), Some(s(11)), Some(s(4)), true));
+}
+
+/// Controller switched on, or Guide pressed, while the TV is off or on another input:
+/// run Szene Couch (TV on -> HDMI 4), like "Alexa, Couch-Modus". Never during a stream; how often: wake_again.
+fn wake_tv(sh: &Arc<Shared>, why: &str, press: bool) {
     if sh.stream.load(SeqCst) || !setup::get().ha.enabled {
         return;
     }
@@ -2052,20 +2094,41 @@ fn wake_tv(sh: &Arc<Shared>, why: &str) {
         let tv = s.get("tv").and_then(|v| v.as_str()).unwrap_or("");
         (tv == "on" && s.get("source").and_then(|v| v.as_str()) == Some(setup::get().ha.input.as_str()), s.get("service").and_then(|v| v.as_bool()) == Some(true))
     };
-    if on_hdmi4 || !known {
+    if !known {
+        log(&format!("{why}: no TV status from the service, nothing done"));
         return;
     }
+    if on_hdmi4 && !going_off() {
+        return;
+    }
+    let off = *LAST_OFF.lock().unwrap();
+    let mine = Instant::now();
     {
         let mut last = LAST_TV_WAKE.lock().unwrap();
-        if last.map_or(false, |t| t.elapsed() < Duration::from_secs(45)) {
+        if !wake_again(mine, *last, off, *TV_SEEN_ON.lock().unwrap(), press) {
+            log(&format!("{why}: TV is already starting ({} s ago)", last.map_or(0, |t| t.elapsed().as_secs())));
             return;
         }
-        *last = Some(Instant::now());
+        *last = Some(mine);
     }
-    *sh.last_input.lock().unwrap() = Instant::now();   // counts as activity for the idle TV-off rule
+    *sh.last_input.lock().unwrap() = mine;   // counts as activity for the idle TV-off rule
+    let (sh, why) = (sh.clone(), why.to_string());
     let np = sh.cfg.lock().unwrap().nowplaying.clone();
-    let why = why.to_string();
-    thread::spawn(move || log(&format!("{why} while TV off/elsewhere -> Szene Couch: {:?}", ha_run(&np, &scenes().couch))));
+    thread::spawn(move || {
+        // the TV is just switching off: the scene would find it "on" and do nothing
+        if let Some(rest) = off.and_then(|o| GOING_OFF.checked_sub(o.elapsed())) {
+            thread::sleep(rest);
+        }
+        log(&format!("{why} while TV off/elsewhere -> Szene Couch: {:?}", ha_run(&np, &scenes().couch)));
+        // A cold TV shows up as "unavailable" after 8-16 s. Still plain "off" by now: it missed the call (2026-12-21, 60 s dark).
+        thread::sleep(Duration::from_secs(25));
+        let current = *LAST_TV_WAKE.lock().unwrap() == Some(mine) && LAST_OFF.lock().unwrap().is_none();
+        let came_on = TV_SEEN_ON.lock().unwrap().map_or(false, |t| t > mine);
+        let still_off = sh.status.lock().unwrap().get("tv").and_then(|v| v.as_str()) == Some("off");
+        if current && !came_on && still_off && !sh.stream.load(SeqCst) {
+            log(&format!("TV still off after 25 s -> Szene Couch again: {:?}", ha_run(&np, &scenes().couch)));
+        }
+    });
 }
 
 /// volume step from the Netflix page (D-pad in the player), same path as in MPV
@@ -2349,6 +2412,10 @@ fn pad_loop(app: AppHandle, sh: Arc<Shared>) {
             gone_at = None;
             controller_off_tv_off(&sh);
         }
+        if p.take_reconnected() {
+            gone_at = None;
+            log("controller back after a dropout (falling asleep or radio): not counted as switching it on");
+        }
         if p.take_connected() {
             gone_at = None;
             connected_at = Some(Instant::now());
@@ -2357,7 +2424,7 @@ fn pad_loop(app: AppHandle, sh: Arc<Shared>) {
                 log("controller connected (TV app on screen, staying there)");
             } else {
                 log("controller connected");
-                wake_tv(&sh, "controller switched on");
+                wake_tv(&sh, "controller switched on", false);
             }
         }
         // Netflix / Prime Video on the TV: the controller is the remote, whatever window is in front on this PC
@@ -2462,7 +2529,7 @@ fn pad_loop(app: AppHandle, sh: Arc<Shared>) {
             continue;
         }
         if presses.contains(&"guide") {
-            wake_tv(&sh, "Guide button");
+            wake_tv(&sh, "Guide button", true);
         }
         // watching an episode (MPV in front): D-pad up/down = TV/soundbar volume (held = repeats); MPV itself ignores them
         if !sh.stream.load(SeqCst) && player_in_front(&sh) {
@@ -2731,6 +2798,9 @@ fn status_loop(app: AppHandle, sh: Arc<Shared>) {
             Err(_) => None,
         }
         .unwrap_or_else(|| json!({ "service": false }));
+        if v.get("tv").and_then(|t| t.as_str()).map_or(false, |t| !matches!(t, "off" | "unavailable" | "unknown" | "")) && !going_off() {
+            *TV_SEEN_ON.lock().unwrap() = Some(Instant::now());
+        }
         *sh.status.lock().unwrap() = v;
         let _ = app.emit("status", status_json(&sh));
         thread::sleep(Duration::from_secs(4));

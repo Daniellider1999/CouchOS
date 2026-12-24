@@ -58,6 +58,9 @@ struct Slot {
 const EMPTY: Slot = Slot { on: false, num: 0, held: 0, mute: 0, dir_since: [None; 4], dir_next: [None; 4], trig_next: [None; 2], ry: 0 };
 /// asking XInput for an empty place is slow, so those are looked at only this often
 const SCAN: Duration = Duration::from_millis(250);
+/// back within this time after the last controller went away = a dropout, not someone switching it on. A controller
+/// that falls asleep (15 min without a press) drops out, is back within 0-2 s for about 3 s and then goes off for good.
+const BLIP: Duration = Duration::from_secs(4);
 
 /// All connected controllers (4 Xbox + 4 PlayStation/Switch) together drive Couch OS (2026-12-19).
 pub struct Pad {
@@ -68,6 +71,10 @@ pub struct Pad {
     connect_edge: bool,
     /// the last controller is gone (take_disconnected)
     disconnect_edge: bool,
+    /// back right after the last one went away (take_reconnected)
+    reconnect_edge: bool,
+    /// when the last connected controller went away
+    gone: Option<Instant>,
     changed: bool,
     started: Instant,
 }
@@ -95,7 +102,7 @@ impl Pad {
             }
             f
         };
-        Pad { get, slots: [EMPTY; PLACES], next_scan: None, connect_edge: false, disconnect_edge: false, changed: false, started: Instant::now() }
+        Pad { get, slots: [EMPTY; PLACES], next_scan: None, connect_edge: false, disconnect_edge: false, reconnect_edge: false, gone: None, changed: false, started: Instant::now() }
     }
 
     /// True once after a controller appeared (switched on with the Xbox button and connected).
@@ -108,6 +115,12 @@ impl Pad {
     /// One of several going off means nothing: the others are still in use.
     pub fn take_disconnected(&mut self) -> bool {
         std::mem::take(&mut self.disconnect_edge)
+    }
+
+    /// True once when a controller is back within seconds after the last one went away: a radio dropout, or a
+    /// controller falling asleep (BLIP). Nobody switched anything on.
+    pub fn take_reconnected(&mut self) -> bool {
+        std::mem::take(&mut self.reconnect_edge)
     }
 
     /// True once after the set of connected controllers changed
@@ -146,7 +159,11 @@ impl Pad {
                         let num = (1..).find(|n| self.slots.iter().all(|s| s.num != *n)).unwrap_or(0);
                         self.slots[i] = Slot { on: true, num, mute: if others { GUIDE } else { 0 }, ..EMPTY };
                         self.changed = true;
-                        self.connect_edge |= settled;
+                        if !others && self.gone.map_or(false, |t| now.saturating_duration_since(t) < BLIP) {
+                            self.reconnect_edge |= settled;
+                        } else {
+                            self.connect_edge |= settled;
+                        }
                     }
                     let n = out.len();
                     self.slots[i].step(now, g, &mut out);
@@ -160,6 +177,7 @@ impl Pad {
                     self.changed = true;
                     if !self.slots.iter().any(|s| s.on) {
                         self.disconnect_edge |= settled;
+                        self.gone = Some(now);
                     }
                 }
                 None => {}
@@ -427,7 +445,7 @@ mod tests {
     impl Sim {
         fn new() -> Sim {
             let t = Instant::now();
-            let p = Pad { get: None, slots: [EMPTY; PLACES], next_scan: None, connect_edge: false, disconnect_edge: false, changed: false, started: t };
+            let p = Pad { get: None, slots: [EMPTY; PLACES], next_scan: None, connect_edge: false, disconnect_edge: false, reconnect_edge: false, gone: None, changed: false, started: t };
             Sim { p, t: t + Duration::from_secs(20), pads: [None; PLACES] }
         }
         fn press(&mut self, i: usize, buttons: u16) {
@@ -542,6 +560,26 @@ mod tests {
         s.run(50);
         assert!(s.p.take_disconnected());
         assert!(!s.p.holds(A));
+    }
+
+    #[test]
+    fn falling_asleep_is_not_switching_on() {
+        let mut s = Sim::new();
+        s.press(0, 0);
+        s.run(300);
+        assert!(s.p.take_connected());
+        s.pads[0] = None; // asleep: gone, back for 3 s, gone for good
+        s.run(1000);
+        assert!(s.p.take_disconnected());
+        s.press(0, 0);
+        s.run(3000);
+        assert!(!s.p.take_connected() && s.p.take_reconnected() && !s.p.take_reconnected());
+        s.pads[0] = None;
+        s.run(5000);
+        assert!(s.p.take_disconnected());
+        s.press(0, 0); // switched on by hand
+        s.run(300);
+        assert!(s.p.take_connected() && !s.p.take_reconnected());
     }
 
     #[test]

@@ -7,6 +7,12 @@
 - Ten more live wallpapers that are drawn, not played: **Eclipse**, **Neon rain**, **Garnet**, **Plume**, **Rooftop**,
   **Greenhouse**, **Glade**, **Snow hares**, **Ruin** and **Veil**. Light, wind, rain, snow, water and smoke are calculated
   for every frame. All original scenes, together under 10 MB.
+- Fixed: a controller falling asleep (15 min without a press) drops out and comes back for about 3 s. That counted as
+  switching it on: the TV went on by itself and off again 10 s later.
+- Fixed: the Xbox button was ignored for up to 45 s after such a start, right after "Turn off", and when the TV had missed
+  the first call. It now works again at once, or after 15 s if the TV stayed dark; Couch OS also repeats the call once by itself.
+- The Xbox button opens the quick menu with the first press, also from the rest view and the dimmed home screen.
+- A controller that drops out within a minute after switching the TV on no longer turns it off.
 
 ## 1.1.0
 

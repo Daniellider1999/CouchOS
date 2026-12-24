@@ -1735,8 +1735,8 @@ function input(b) {
   const wasIdle = idleLevel > 0;
   lastInput = Date.now(); idle();
   if (licht() && LI.booting()) { LI.booting()(); return; }   // any button skips the start-up
-  if (licht() && LI.wake()) return;                 // rest view: the first press only brings the interface back
-  if (wasIdle) return;                              // first press only wakes the screen
+  const rested = licht() && LI.wake();
+  if ((rested || wasIdle) && b !== 'guide') return;   // rest view, dimmed screen: the first press only wakes it. The Xbox button opens its menu at once
   if (PD.on()) { PD.key(b); return; }
   if (ov) { ovKey(b); return; }
   // Xbox button / F1 in the launcher itself (home, hub, library, Now Playing): the quick menu (2026-12-04)
