@@ -703,6 +703,7 @@ async function wallLive(n, g) {
 // asked on every screen refresh: draws only while the wallpaper can be seen
 function hold(still) {
   if (!licht()) return;
+  if (s.boot) still = true;   // the start-up animation has the graphics chip to itself; the picture moves on when it is through
   if (stage && !stage.plain) { shades(); stage.speed = wpSpeed(); stage.hold(still || !stageOn); }
   if (wall && wallOn) { wall.speed = wpSpeed(); if (still) { if (wall.running) wall.stop(); } else if (!wall.running) wall.start(); }
 }
