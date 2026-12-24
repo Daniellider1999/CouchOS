@@ -525,14 +525,14 @@ function shift() {
 setInterval(() => { if (licht()) shift(); }, 40000);
 
 // ---------- live wallpapers: a still at once, the film when the focus rests ----------
-// Every wallpaper's first picture waits in memory, ready to draw (PIC_W wide). Moving the focus shows that still within
-// 50 ms (one canvas fades over the other); only when the focus rested LIVE_MS the film is loaded into the one <video> that
+// Every wallpaper's first picture waits in memory, ready to draw (2560 wide). Moving the focus shows that still within
+// 50 ms (the stage, ui/stage.js, fades from one to the other); only when the focus rested LIVE_MS the film is loaded into the one <video> that
 // exists, starts at that same first picture and the still fades away over it. So no press ever waits for a film, and
 // nothing that is still being opened can be thrown away under it (that was the "Picture not readable" message, 2026-12-18).
 // The whole film is read first (about 1 s per 100 MB), then played from memory: streaming it through Tauri's asset
 // protocol starved 4K films (4-30 of 60 pictures a second). More than one <video> made the decoder hang.
-const SWAP_MS = 28, LIVE_MS = 450, PIC_W = 2560, PIC_H = 1440, BLOBS = 10;
-let copies = {}, lite = new Set(), direct = false, gen = 0, liveT = 0, vid = null, vfile = '', vgen = 0, front = null, cvs = null;
+const SWAP_MS = 28, LIVE_MS = 450, PIC_H = STAGE_H, BLOBS = 10;
+let copies = {}, lite = new Set(), direct = false, gen = 0, liveT = 0, vid = null, vfile = '', vgen = 0, cv = null, stage = null, stageT = 0;
 const pics = new Map(), blobs = new Map();
 async function loadCopies() { try { copies = (await invoke('wallpaper_play')) || {}; } catch (e) { return; } if (licht()) stills(); }
 const path = f => T.core.convertFileSrc(WP_DIR + f);
@@ -557,25 +557,29 @@ setInterval(async () => {
   const n = [...new Set([null, ...tiles].map(t => mediaName(wpFor(t))))].find(x => x && VIDEO_RE.test(x) && copies[x] && !blobs.has(file(x)));
   if (!n) return; ahead = true; try { await warm(n); } catch (e) { } ahead = false;
 }, 3000);
-// the still of a wallpaper: prepared file (first picture of the film) or the picture itself
-function pic(name) {
-  const c = copies[name], f = VIDEO_RE.test(name) ? c && c.pic ? 'play\\' + c.pic : null : name;
-  if (!f) return Promise.resolve(null);
-  let e = pics.get(f);
-  if (!e) { e = { b: null }; e.p = grab(f).then(x => createImageBitmap(x)).then(b => (e.b = b)).catch(() => { pics.delete(f); return null; }); pics.set(f, e); }
-  return e.b ? e : e.p;
+// the still of a wallpaper on the stage: prepared file (first picture of the film), the picture itself, or the one a drawn
+// wallpaper came with (later: its last picture)
+const stillKey = m => { if (m.startsWith('draw:')) return m; const n = mediaName(m), c = copies[n]; return !n ? null : VIDEO_RE.test(n) ? c && c.pic ? 'play\\' + c.pic : null : n; };
+const stillUrl = k => !k.startsWith('draw:') ? path(k) : isLoop(k.slice(5)) ? loopFile(k.slice(10) + '\\still.jpg') : 'wanderer.jpg';
+function pic(k) {                                    // {ok} when it is there; .p = promise of true (there) or false (not readable)
+  if (!k) return { ok: false, p: Promise.resolve(false) };
+  let e = pics.get(k); if (e) return e;
+  const st = stage; e = { ok: false }; pics.set(k, e);
+  e.p = st.load(k, stillUrl(k)).then(() => (e.ok = true)).catch(() => { if (pics.get(k) === e) pics.delete(k); return false; });
+  return e;
 }
 // all stills of the row, one after the other while nothing else happens; stills nobody needs any more are freed
 let stillsT = 0;
 function stills() {
   clearTimeout(stillsT);
   stillsT = setTimeout(async () => {
-    const names = [...new Set([null, ...tiles].map(t => mediaName(wpFor(t))).filter(Boolean))], keep = new Set();
-    for (const n of names) { if (!licht()) return; const c = copies[n]; keep.add(VIDEO_RE.test(n) ? c && c.pic ? 'play\\' + c.pic : '' : n); await pic(n); }
-    const wn = wallNames(); for (const n of wn) await wallStill(n);
-    for (const [n, e] of [...wallPics]) if (!wn.includes(n) && !e.then && n !== wallName && 'draw:' + n !== curWp) { wallPics.delete(n); if (e.close) e.close(); }
-    if (wpMediaName) keep.add(VIDEO_RE.test(wpMediaName) ? 'play\\' + ((copies[wpMediaName] || {}).pic || '') : wpMediaName);
-    for (const [f, e] of [...pics]) if (!keep.has(f) && e.b) { pics.delete(f); e.b.close(); }
+    const st = stage, keep = new Set([stillKey(curWp), 'video']);
+    for (const m of new Set([null, ...tiles].map(t => wpFor(t)))) {
+      const k = stillKey(m); if (!k || !licht() || !st || st !== stage) continue; keep.add(k); if (pics.has(k)) continue;
+      while (Date.now() - lastInput < 400) await new Promise(z => setTimeout(z, 100));   // never while somebody presses
+      if (st !== stage) return; await pic(k).p;
+    }
+    if (st && st === stage) for (const k of st.keys()) if (!keep.has(k) && k !== stillKey(curWp)) { pics.delete(k); st.drop(k); }
   }, 120);
 }
 function warm(name) {                                // the film as data in memory
@@ -587,36 +591,42 @@ function warm(name) {                                // the film as data in memo
 }
 const el0 = (tag, box) => { const e = document.createElement(tag); box.append(e); return e; };
 function setup() {
-  if (cvs) return; const box = E('wv'); box.replaceChildren();
+  if (stage) return; const box = E('wv'); box.replaceChildren(); if (!E('li-shade').querySelector('canvas')) shadeInto(E('li-shade').children);
   vid = el0('video', box); vid.muted = vid.loop = vid.playsInline = true; vid.preload = 'auto';
-  cvs = [0, 1, 2].map(() => { const c = el0('div', box), v = c.cv = el0('canvas', c); v.width = PIC_W; v.height = PIC_H; c.x = v.getContext('2d', { alpha: false }); c.x.imageSmoothingQuality = 'high'; return c; });
+  const c = cv = el0('canvas', box); c.className = 'st'; pics.clear(); wallTried.clear();
+  c.addEventListener('webglcontextlost', () => {
+    if (c !== cv) return; wallLog('stage: graphics reset, starting again'); const m = curWp; dropStage(); curWp = ''; wpMediaName = null;
+    setTimeout(() => { if (licht() && !curWp) { show(m, false); stills(); } }, 2000);
+  });
+  const opt = { busy: () => Date.now() - lastInput < 5000, height: prefs.loopsH || PIC_H, fps: prefs.loopsFps || 120, onslow: f => { prefs.loopsFps = f; savePrefs(); wallLog(`${f} pictures a second from now on, evenly`); }, onsize: h => { prefs.loopsH = h; savePrefs(); wallLog(`pictures came late, ${h} lines from now on`); } };
+  stage = Stage(c, opt); wallLog(stage.plain ? 'stage: no WebGL 2, plain pictures' : 'stage: ready');
 }
+function dropStage() { const st = stage; stage = cv = null; stageOn = false; clearTimeout(stageT); document.body.classList.remove('wv-lit'); pics.clear(); if (st) st.destroy(); }
 function alpha(e, to, ms) {                          // fade an element; a running fade goes on from where it is
   const from = e.op === undefined ? 0 : +getComputedStyle(e).opacity; if (e.an) e.an.cancel(); e.an = null; e.op = to; e.style.visibility = 'visible'; e.style.opacity = to;
   const end = () => { if (e.op === 0) e.style.visibility = 'hidden'; };
   if (!ms || from === to) return end();
   e.an = e.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: ms > 28 && to ? 'cubic-bezier(.33,1,.68,1)' : 'linear' }); e.an.onfinish = end;
 }
-// three canvases: when the next press comes in the middle of a change, the running one simply goes on underneath
-let zTop = 1;
-const still0 = c => { (c.mo || []).forEach(a => a.cancel()); c.mo = null; };
-function paint(src, w, h, ms, how) {
-  const c = cvs.filter(x => x !== front).sort((a, b) => (a.op ? +a.style.zIndex : 0) - (b.op ? +b.style.zIndex : 0))[0], k = Math.max(PIC_W / w, PIC_H / h);
-  c.x.drawImage(src, (PIC_W - w * k) / 2, (PIC_H - h * k) / 2, w * k, h * k);
-  if (c.an) c.an.cancel(); still0(c); c.an = null; c.style.zIndex = ++zTop; front = c; wpMedia = c.cv;
-  const d = s.way === 'left' ? -1 : 1;
-  if (ms && how === 'curtain') {                     // drawn across in the direction of the press, the picture itself drifts in a little
-    c.op = 1; c.style.opacity = 1; c.style.visibility = 'visible';
-    // the frame comes in from the side, the picture in it moves the other way: only positions change, so the GPU does it alone
-    const t = { duration: ms, easing: 'cubic-bezier(.3,.7,.1,1)' };
-    c.mo = [c.animate([{ transform: `translateX(${d * 100}%)` }, { transform: 'none' }], t), c.cv.animate([{ transform: `translateX(${d * -92}%)` }, { transform: 'none' }], t)];
-  } else {
-    c.op = undefined; alpha(c, 1, ms);
-    if (ms > 100 && how) c.mo = [c.cv.animate([{ transform: how === 'lift' ? 'scale(1.06)' : `scale(1.05) translateX(${d * 2}%)` }, { transform: 'none' }], { duration: ms * 1.25, easing: EASE })];   // the zoom keeps the edges covered
-  }
-  clearTimeout(paint.t); paint.t = setTimeout(() => { for (const o of cvs) if (o !== c && front === c) { still0(o); alpha(o, 0, 0); } }, ms + 40);
+// The stage covers everything (stageOn) or it is away and a film, Wanderer or a drawn scene shows itself. Only while it covers
+// everything does it draw the shade; on its way in and out the layers in #li-shade do.
+let stageOn = false;
+function light0(on) { if (stage.plain) return; stage.light(on); document.body.classList.toggle('wv-lit', on); }
+function paint(key, ms, how) {
+  const d = s.way === 'left' ? -1 : 1, move = ms > 100 ? how : ''; clearTimeout(stageT); wpMedia = cv; shades();
+  if (stageOn && cv.op === 1) return stage.go(key, ms, move, d);
+  stageOn = true; const seen = cv.op !== undefined && cv.style.visibility === 'visible'; stage.go(key, seen ? ms : 0, seen ? move : '', d);
+  if (!seen && move === 'curtain') { alpha(cv, 1, 0); cv.an = cv.animate([{ clipPath: d > 0 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], { duration: ms, easing: 'cubic-bezier(.3,.7,.1,1)' }); }
+  else alpha(cv, 1, ms);
+  stageT = setTimeout(() => { if (!stageOn || !stage) return; light0(true); vid.style.visibility = 'hidden'; }, ms + 40);
 }
-const showVideo = ms => { clearTimeout(paint.t); for (const c of cvs) if (c.op !== 0) alpha(c, 0, ms); zTop = 3; front = null; wpMedia = vid; vid.playbackRate = wpSpeed(); watch.el = hang.el = null; };
+function stageAway(ms) { if (!cv) return; clearTimeout(stageT); stageOn = false; light0(false); if (cv.op !== 0) alpha(cv, 0, ms); }
+// which shade is wanted right now (licht.css says the same for the layers)
+function shades() {
+  const li = E('li').classList, b = document.body.classList, set = b.contains('li-set-on');
+  stage.shade(li.contains('down') ? 2 : li.contains('strip') ? 1 : 0, calm() ? 1 : s.ms || 28, set || s.rest || idleLevel > 0 ? 0 : 1, set ? 200 : 900);
+}
+const showVideo = ms => { stageAway(ms); wpMedia = vid; vid.playbackRate = wpSpeed(); watch.el = hang.el = null; };
 function show(m, fade) {
   setup();
   const name = mediaName(m); if (m === curWp && name === wpMediaName) return;
@@ -627,83 +637,84 @@ function show(m, fade) {
   if (!name) {                                       // a drawn scene or the sky: the canvas under #wv shows it
     if (isScene(m)) Scenes.warm(sceneEnvFor(m));
     direct = false; wpMedia = null; vid.pause(); document.body.dataset.wp = isScene(m) ? 'scene' : 'sky'; wpDirty = true; drawWp();
-    if (wallT) alpha(wallC, 0, ms); for (const c of cvs) alpha(c, 0, ms); vid.style.visibility = 'hidden'; front = null; return grade();
+    if (wallT) alpha(wallC, 0, ms); stageAway(ms); vid.style.visibility = 'hidden'; return grade();
   }
   direct = true; document.body.dataset.wp = 'direct';
   const film = VIDEO_RE.test(name);
   if (film && vfile === file(name) && vid.readyState > 2) { if (wallT) alpha(wallC, 0, ms); vid.style.visibility = 'visible'; showVideo(ms); vid.play().catch(() => {}); return grade(); }   // still loaded: straight on
-  const e = pic(name);
-  if (e.b) paint(e.b, e.b.width, e.b.height, ms, how);
+  const k = stillKey(m), e = pic(k);
+  if (e.ok) paint(k, ms, how);
   else {
-    if (was && wpMedia === vid && vid.readyState > 1) paint(vid, vid.videoWidth, vid.videoHeight, 0);   // no still yet: keep the last picture
-    e.then(b => { if (g === gen && b && wpMedia !== vid) paint(b, b.width, b.height, ms, how); });
+    if (was && wpMedia === vid && vid.readyState > 1) { stage.put('video', vid); paint('video', 0); }   // no still yet: keep the last picture
+    e.p.then(ok => { if (g === gen && ok && wpMedia !== vid) paint(k, ms, how); });
   }
   vid.pause(); grade();
   if (film) liveT = setTimeout(() => film0(name, g), LIVE_MS);
-  else if (pic(name).b === undefined) e.then(b => { if (!b && g === gen) { toast(tx('imgBad', name), 4000); } });
+  else e.p.then(ok => { if (!ok && g === gen) toast(tx('imgBad', name), 4000); });
 }
 // ---------- drawn wallpapers (2026-12-22): the same rule as for films. A still at once, the living scene when the focus
-// rests. Two engines, each with its own canvas: Wanderer (ui/wanderer.js, 3D) and Loops (ui/loops.js, animated paintings from the
-// wallpapers folder). A scene is prepared in the background and only draws while it can be seen. When it is left, its last
-// picture becomes its still, so coming back goes on exactly there.
-const isLoop = n => n.startsWith('loop-'), ENG = { wanderer: {}, loops: {} }, engOf = n => ENG[isLoop(n) ? 'loops' : 'wanderer'], wallPics = new Map(), wallTried = new Set();
-let wall = null, wallC = null, wallName = '', wallOn = false, wallT = 0;      // the one on screen (or on its way out)
+// rests. The animated paintings run on the stage itself. Wanderer (ui/wanderer.js, 3D) has a canvas of its own: it is prepared
+// in the background and only draws while it can be seen. When either is left, its last picture becomes its still, so coming
+// back goes on exactly there.
+const isLoop = n => n.startsWith('loop-'), WAN = {}, wallTried = new Set();
+let wall = null, wallC = null, wallOn = false, wallT = 0;      // Wanderer, when it is on screen (or on its way out)
 const wallLog = msg => invoke('ui_log', { msg: 'wallpaper ' + msg }).catch(() => {});
-const wallNames = () => [...new Set([null, ...tiles].map(t => wpFor(t)).filter(m => m.startsWith('draw:')).map(m => m.slice(5)))];
-function wallStill(n) {                              // picture, or the promise of one
-  let e = wallPics.get(n); if (!e) { e = fetch(isLoop(n) ? loopFile(n.slice(5) + '\\still.jpg') : 'wanderer.jpg').then(r => { if (!r.ok) throw 0; return r.blob(); }).then(createImageBitmap).then(b => { if (wallPics.get(n) === e) wallPics.set(n, b); return b; }).catch(() => { if (wallPics.get(n) === e) wallPics.delete(n); return null; }); wallPics.set(n, e); }
-  return e;
-}
-function engine(n) {
-  const e = engOf(n), kind = Object.keys(ENG).find(k => ENG[k] === e); if (e.p) return e.p;
-  setup(); const c = e.c = document.createElement('canvas'), key = kind === 'loops' ? 'loopsH' : 'wallH'; c.style.visibility = 'hidden'; vid.after(c);
-  c.addEventListener('webglcontextlost', () => { if (c !== e.c) return; wallLog(kind + ': graphics reset, starting again'); dropWall(e); if (curWp.startsWith('draw:') && engOf(curWp.slice(5)) === e) { const m = curWp; curWp = ''; setTimeout(() => { if (!curWp) show(m, false); }, 2000); } });
-  const opt = { busy: () => Date.now() - lastInput < 5000, height: prefs[key] || 1440, quality: .5, speed: wpSpeed(), fps: kind === 'loops' ? prefs.loopsFps || 120 : 60, onslow: f => { prefs.loopsFps = f; savePrefs(); wallLog(`${kind}: ${f} pictures a second from now on, evenly`); }, onsize: h => { prefs[key] = h; savePrefs(); wallLog(`${kind}: pictures came late, ${h} lines from now on`); } };
+function makeWall() {
+  const e = WAN; if (e.p) return e.p;
+  setup(); const c = e.c = document.createElement('canvas'); c.style.visibility = 'hidden'; vid.after(c);
+  c.addEventListener('webglcontextlost', () => { if (c !== e.c) return; wallLog('wanderer: graphics reset, starting again'); dropWall(); if (curWp === 'draw:wanderer') { curWp = ''; setTimeout(() => { if (!curWp) show('draw:wanderer', false); }, 2000); } });
+  const opt = { busy: () => Date.now() - lastInput < 5000, height: prefs.wallH || 1440, quality: .5, speed: wpSpeed(), fps: 60, onsize: h => { prefs.wallH = h; savePrefs(); wallLog(`wanderer: pictures came late, ${h} lines from now on`); } };
   const p = e.p = new Promise((ok, no) => {
-    let w = null, up = kind !== 'wanderer'; const go = () => { if (w && up) { w.stop(); if (c !== e.c) { w.destroy(); return no('gone'); } e.w = w; wallLog(kind + ': ready'); ok(w); } };
+    let w = null, up = false; const go = () => { if (w && up) { w.stop(); if (c !== e.c) { w.destroy(); return no('gone'); } e.w = w; wallLog('wanderer: ready'); ok(w); } };
     opt.onready = () => { up = true; setTimeout(go); };
-    (kind === 'loops' ? Loops : Wanderer)(c, opt).then(x => { if (!x) throw 'no WebGL2'; w = x; if (!up) w.start(); go(); }).catch(no);
+    Wanderer(c, opt).then(x => { if (!x) throw 'no WebGL2'; w = x; w.start(); go(); }).catch(no);
   });
-  p.catch(x => { if (x !== 'gone') wallLog(`${kind}: ${x.message || x}`); });
+  p.catch(x => { if (x !== 'gone') wallLog(`wanderer: ${x.message || x}`); });
   return p;
 }
-const makeWall = n => engine(n).then(w => (w.prepare ? w.prepare(n).then(() => w, x => { if (x !== 'gone') wallLog(`${n}: ${x.message || x}`); throw x; }) : w));
-function dropWall(e) {
-  if (!e) return Object.values(ENG).forEach(x => dropWall(x));
-  const { w, c } = e; e.p = e.w = e.c = null; if (e !== ENG.wanderer) wallTried.clear();
-  if (c && c === wallC) { clearTimeout(wallT); wallT = 0; wall = wallC = null; wallName = ''; wallOn = false; }
+function dropWall() {
+  const { w, c } = WAN; WAN.p = WAN.w = WAN.c = null;
+  if (c && c === wallC) { clearTimeout(wallT); wallT = 0; wall = wallC = null; wallOn = false; }
   if (w) w.destroy(); if (c) c.remove();
 }
 function wallAway() {                                // out of sight: keep its last picture as the still
   clearTimeout(wallT); wallT = 0; if (!wall || wallOn) return; wall.stop(); wall.draw();
-  let s = wallPics.get(wallName); if (!(s instanceof HTMLCanvasElement)) { if (s && s.close) s.close(); s = document.createElement('canvas'); s.width = PIC_W; s.height = PIC_H; wallPics.set(wallName, s); }
-  s.getContext('2d', { alpha: false }).drawImage(wallC, 0, 0, PIC_W, PIC_H); wallC.style.visibility = 'hidden';
+  if (stage && !stage.plain) stage.put('draw:wanderer', wallC); wallC.style.visibility = 'hidden';
 }
 function drawn(m, g, ms, how) {
-  const n = m.slice(5); direct = true; document.body.dataset.wp = 'direct';
-  if (wallT && n === wallName) wallAway();           // back within the moment it was still on its way out
-  const p = wallStill(n), put = b => paint(b, b.width, b.height, ms, how);
-  if (p.then) p.then(b => { if (g === gen && b && !wallOn) put(b); }); else put(p);
+  const n = m.slice(5), e = pic(m); direct = true; document.body.dataset.wp = 'direct';
+  if (wallT && n === 'wanderer') wallAway();         // back within the moment it was still on its way out
+  if (e.ok) paint(m, ms, how); else e.p.then(ok => { if (g === gen && ok && !wallOn && !stage.playing) paint(m, ms, how); });
   vid.pause(); grade(); liveT = setTimeout(() => wallLive(n, g), LIVE_MS);
 }
 async function wallLive(n, g) {
-  if (np || lib || !focused) { liveT = setTimeout(() => { if (g === gen) wallLive(n, g); }, 400); return; }
-  let w; try { w = await makeWall(n); } catch (e) { return; }   // the still stays
-  if (g !== gen) return;
-  if (wallT) wallAway();
-  if (w.show && !w.show(n)) return;
-  const c = engOf(n).c; wall = w; wallC = c; wallName = n;
+  if (np || lib || !focused || !stage) { liveT = setTimeout(() => { if (g === gen) wallLive(n, g); }, 400); return; }
+  if (isLoop(n)) {
+    try { await stage.prepare(n); } catch (x) { if (x !== 'gone' && !stage.plain) wallLog(`${n}: ${x.message || x}`); return; }   // the still stays
+    if (g !== gen || !stage) return; if (wallT) wallAway();
+    if (!stageOn) paint('draw:' + n, 0); stage.speed = wpSpeed(); stage.play(n); return;
+  }
+  let w; try { w = await makeWall(); } catch (e) { return; }
+  if (g !== gen) return; if (wallT) wallAway();
+  const c = WAN.c; wall = w; wallC = c;
   w.speed = wpSpeed(); w.draw(); if (c.an) c.an.cancel(); c.an = null; c.op = 1; c.style.visibility = 'visible'; c.style.opacity = 1; wallOn = true; w.reset(); w.start();
-  requestAnimationFrame(() => requestAnimationFrame(() => { if (g !== gen) return; clearTimeout(paint.t); for (const c of cvs) if (c.op !== 0) alpha(c, 0, calm() ? 0 : 260); zTop = 3; front = null; vid.style.visibility = 'hidden'; }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (g !== gen) return; stageAway(calm() ? 0 : 260); vid.style.visibility = 'hidden'; }));
 }
 // asked on every screen refresh: draws only while the wallpaper can be seen
-function hold(still) { if (!wall || !licht() || !wallOn) return; wall.speed = wpSpeed(); if (still) { if (wall.running) wall.stop(); } else if (!wall.running) wall.start(); }
-// prepare one scene at a time while nothing else happens (Wanderer and the first painting; the others load when the focus rests)
+function hold(still) {
+  if (!licht()) return;
+  if (stage && !stage.plain) { shades(); stage.speed = wpSpeed(); stage.hold(still || !stageOn); }
+  if (wall && wallOn) { wall.speed = wpSpeed(); if (still) { if (wall.running) wall.stop(); } else if (!wall.running) wall.start(); }
+}
+// Wanderer takes seconds to build: prepared while nothing else happens
 setInterval(() => {
   if (!licht() || np || lib || launching || status.stream || Date.now() - lastInput < 8000) return;
-  const n = wallNames(), k = [...n.filter(x => x === 'wanderer'), ...n.filter(isLoop).slice(0, 1)].find(x => !wallTried.has(x)); if (k) { wallTried.add(k); makeWall(k).catch(() => {}); }
+  if (!wallTried.has('wanderer') && [null, ...tiles].some(t => wpFor(t) === 'draw:wanderer')) { wallTried.add('wanderer'); makeWall().catch(() => {}); }
 }, 3000);
-let wallN = 0; setInterval(() => { if (wallOn && wall.running && wallN++ % 30 === 1) { const s = wall.stats(); if (s) wallLog(`${wallName} ${wall.height} lines: ${s.fps} fps, 99 % within ${s.p99} ms, worst ${s.max} ms, late ${s.late}`); wall.reset(); } }, 10000);
+let wallN = 0; setInterval(() => {
+  const w = wallOn ? wall : stage && stage.playing ? stage : null; if (!w || !w.running || wallN++ % 30 !== 1) return;
+  const s = w.stats(); if (s) wallLog(`${curWp.slice(5)} ${w.height} lines: ${s.fps} fps, 99 % within ${s.p99} ms, worst ${s.max} ms, late ${s.late}`); w.reset();
+}, 10000);
 
 // the focus rests: load the film and let it take over from its still
 async function film0(name, g, again) {
@@ -718,14 +729,13 @@ async function film0(name, g, again) {
 }
 function reload(why) {                               // same film again: smaller copy or a hung decoder
   const n = wpMediaName; invoke('ui_log', { msg: `wallpaper ${n}: ${why}` }).catch(() => {});
-  if (vid.readyState > 1) paint(vid, vid.videoWidth, vid.videoHeight, 0);
+  if (vid.readyState > 1) { stage.put('video', vid); paint('video', 0); }
   vfile = ''; film0(n, ++gen);
 }
 function leave() {                                   // another style takes over
   gen++; vgen++; dropWall(); clearTimeout(liveT); clearTimeout(stillsT);
   for (const p of blobs.values()) p.then(u => URL.revokeObjectURL(u), () => {}); blobs.clear();
-  for (const e of pics.values()) if (e.b) e.b.close(); pics.clear();
-  if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); } E('wv').replaceChildren(); cvs = vid = front = null; vfile = '';
+  if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); } dropStage(); E('wv').replaceChildren(); vid = null; vfile = '';
   if (direct) { direct = false; curWp = ''; wpMedia = null; wpMediaName = null; }
 }
 function grade() {   // own files: only a little calmer (OLED), coloured by the time of day if wanted
@@ -780,6 +790,6 @@ function init() { bootInit();
   loadCopies(); setInterval(loadCopies, 60000);
   applyStyle();
 }
-return { init, enter, update, key, first, boot, wake, options, optKey, openSet, sheetRender, setKey, arrangeRender, grow, fold, show, stills, file, warm, loadCopies, openOpt, flow, wait, still, hold,
+return { playing: () => stage && stage.playing, stage: () => stage, rainOn: () => { if (stageOn && stage && !stage.plain) stage.draw(); return wpMedia; }, init, enter, update, key, first, boot, wake, options, optKey, openSet, sheetRender, setKey, arrangeRender, grow, fold, show, stills, file, warm, loadCopies, openOpt, flow, wait, still, hold,
   tile: () => licht() && !s.c ? null : tiles[focus], booting: () => s.boot, opt: () => s.opt, direct: () => direct, resting: () => s.rest, s };
 })();

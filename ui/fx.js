@@ -289,7 +289,7 @@ void main(){
     rain.last = now;
     const gl = rain.gl, U = rain.pg.U, cv = rain.cv;
     if (src && rain.n++ % 2 === 0) {   // the scene behind is refreshed every second frame (15 fps is plenty inside drops)
-      rain.sx.drawImage(src, 0, 0, 480, 270);
+      rain.sx.drawImage(typeof src === 'function' ? src() : src, 0, 0, 480, 270);
       gl.bindTexture(gl.TEXTURE_2D, rain.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, rain.small);
     }
     gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(rain.pg.p);

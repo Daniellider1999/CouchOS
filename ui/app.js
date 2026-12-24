@@ -2189,7 +2189,7 @@ function loop(now) {
   if (np) FX.viz.frame(now, now / 1000); else if (FX.viz.on) FX.viz.frame(now, now / 1000);
   {
     const amt = rainAmt(), hide = RM.matches || idleLevel === 2 || !focused || !!np || curWp === 'black' || !amt;
-    if (hide) FX.rain.hide(); else FX.rain.frame(now, wpClock, LI.direct() ? wpMedia : sceneMode() ? $('scene') : $('wp'), amt);
+    if (hide) FX.rain.hide(); else FX.rain.frame(now, wpClock, LI.direct() ? LI.rainOn : sceneMode() ? $('scene') : $('wp'), amt);
   }
   const scene = sceneMode();
   const still = (RM.matches && !licht()) || idleLevel === 2 || curWp === 'black' || !focused || !!np || (licht() && (!!lib || !!launching || !!(ov && !ov.local)));

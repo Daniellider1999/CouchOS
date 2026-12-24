@@ -13,14 +13,13 @@ html:not(.licht) #wv-grade, html:not(.licht) #li-shade { display: none; }
    picture plane. With a scale on #wv, a tint layer and the hidden idle screen running, the home screen used 73 % of the GPU
    instead of 15 % (measured 2026-12-18) and pictures were dropped whenever something moved. */
 #wv > * { position: absolute; left: calc(var(--wx, 0) * 1px - 8px); top: calc(var(--wy, 0) * 1px - 5px); width: calc(100% + 16px); height: calc(100% + 10px); object-fit: cover; opacity: 0; visibility: hidden; }   /* licht.js fades them */
-#wv > div { overflow: hidden; } #wv > div > canvas { display: block; width: 100%; height: 100%; }
 body[data-wp="direct"] #wp, body[data-wp="direct"] #scene { display: none; }
 #wv-grade { position: fixed; inset: 0; pointer-events: none; }
 #li-shade { position: fixed; inset: 0; pointer-events: none; }
 #li-shade i { position: absolute; inset: 0; transition: opacity .9s ease; }
-#li-shade i:first-child { background: linear-gradient(#0000001a, #0000001a), radial-gradient(90rem 42rem at 100% 0, #000000d0, #000000a8 45%, #0000), radial-gradient(125rem 52rem at 0 56%, #000000a8, #00000080 50%, #0000),
-  linear-gradient(#0000 34%, #000000b8 62%, #000 82%), linear-gradient(90deg, #000000a6, #0000 58%); }
-#li-shade i:last-child { visibility: hidden; opacity: 0; background: linear-gradient(#000000b0, #000000d0 50%, #000 88%); transition: opacity .16s ease, visibility 0s .16s; }
+#li-shade canvas { display: block; width: 100%; height: 100%; }   /* the dark itself: ui/stage.js (shadeAt) */
+body.wv-lit #li-shade { display: none; }   /* the stage has it in its picture */
+#li-shade i:last-child { visibility: hidden; opacity: 0; transition: opacity .16s ease, visibility 0s .16s; }
 #ui:has(#li.down) #li-shade i:last-child { opacity: 1; visibility: visible; transition-delay: 0s; }
 html.licht #intro { display: none; }
 /* the ambient idle screen sleeps while it is not on (its glow kept drawing under opacity 0) */
@@ -108,7 +107,7 @@ html.licht :is(#li-foot, .li-foot) > span:not(.l) i { border-color: rgba(var(--a
 /* its shade REPLACES the normal one: both stacked over a 4K video made single black and white pixels flash (PC, 2026-12-18) */
 /* (stacked only during the change, while the still covers the film) */
 #li-shade i:nth-child(1) { transition: visibility 0s; }
-#li-shade i:nth-child(2) { visibility: hidden; opacity: 0; transition: opacity var(--mv, 28ms) ease, visibility 0s var(--mv, 28ms); background: linear-gradient(#000000a8, #000000bc 45%, #000000e0 64%, #000 84%), linear-gradient(90deg, #00000070, #0000 58%); }
+#li-shade i:nth-child(2) { visibility: hidden; opacity: 0; transition: opacity var(--mv, 28ms) ease, visibility 0s var(--mv, 28ms); }
 #ui:has(#li.strip:not(.down)) #li-shade i:nth-child(1) { visibility: hidden; transition-delay: var(--mv, 28ms); } #ui:has(#li.strip:not(.down)) #li-shade i:nth-child(2) { visibility: visible; opacity: 1; transition-delay: 0s; }
 #li.strip #li-new { visibility: visible; opacity: 1; transition: none; animation: liglide calc(var(--mv, 28ms) * .82) var(--out) calc(var(--mv, 28ms) * .18) both; } #li.strip.down #li-new { visibility: hidden; }
 #li.strip #li-hero { bottom: 79rem; } #li.strip #li-hero .p2 { display: none; } #li.strip #li-hero h1 { font-size: 8.8rem; } #li.strip #li-hero .p1 { margin-top: 1.2rem; }
