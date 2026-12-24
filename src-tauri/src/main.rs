@@ -3016,6 +3016,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri::plugin::Builder::<tauri::Wry>::new("couch-setup").js_init_script(facts).build())
         .manage(sh.clone())
+        .register_asynchronous_uri_scheme_protocol("wall", |_, req, reply| { thread::spawn(move || reply.respond(walls::serve(&req))); })
         .invoke_handler(tauri::generate_handler![get_config, get_status, launch_tile, action, ui_ready, wallpapers, wallpaper, walls::wallpaper_play, walls::ui_log, save_tiles,
             save_tile, delete_tile, save_presets, list_programs, np_state, np_cover, np_cmd, jam, anime_feed, anime_play, anime_library, anime_show, anime_seen, dl::anime_dl_list, dl::anime_dl_search, dl::anime_dl, dl::anime_refresh, hub::anime_hub_home, hub::anime_hub_lists, hub::anime_hub_browse, hub::anime_hub_media, hub::anime_hub_set, hub::anime_hub_calendar, anime_seanime, audio_watch, lyrics, rumble, pads_view, pads_search, pads_forget, ui_lang, overlay_shot, overlay_ready, overlay_resume, overlay_quit, overlay_snap, ov_volume,
             wizard::wiz_get, wizard::wiz_ha_connect, wizard::wiz_ha_entities, wizard::wiz_find_pc, wizard::wiz_pick, wizard::wiz_save, wizard::wiz_open])

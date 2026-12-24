@@ -68,3 +68,71 @@ pub fn prep_loop(sh: Arc<Shared>) {
         tried = if fresh { String::new() } else { left.join("|") };
     }
 }
+
+/// "loops%5Csnow%5Cframes.bin" -> the file, only below the wallpaper folder
+fn inside(uri_path: &str) -> Option<std::path::PathBuf> {
+    let (b, mut out, mut i) = (uri_path.trim_start_matches('/').as_bytes(), vec![], 0);
+    while i < b.len() {
+        if b[i] == b'%' {
+            out.push(u8::from_str_radix(std::str::from_utf8(b.get(i + 1..i + 3)?).ok()?, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    let name = String::from_utf8(out).ok()?;
+    let parts: Vec<&str> = name.split(['/', '\\']).collect();
+    if parts.iter().any(|p| p.is_empty() || p.ends_with('.') || p.contains([':', '\0'])) {
+        return None;
+    }
+    Some(wallpaper_dir().join(parts.join("\\")))
+}
+
+/// "bytes=a-b" of a file with n bytes -> first byte, how many
+fn span(range: Option<&str>, n: u64) -> Option<(u64, u64)> {
+    let Some(r) = range else { return Some((0, n)) };
+    let (a, b) = r.strip_prefix("bytes=")?.split_once('-')?;
+    let a: u64 = a.parse().ok()?;
+    let b = if b.is_empty() { n.checked_sub(1)? } else { b.parse::<u64>().ok()?.min(n.checked_sub(1)?) };
+    (a <= b).then(|| (a, b - a + 1))
+}
+
+/// Files of the wallpaper folder for our own page, http://wall.localhost/<file>. Unlike the asset protocol, which hands out
+/// at most 1000 KB per request, one request gets everything it asks for: a painting needs 48 MB a second in its big moment.
+pub fn serve(req: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let head = |k: &str| req.headers().get(k).and_then(|v| v.to_str().ok());
+    let answer = |code: u16| {
+        let r = tauri::http::Response::builder().status(code).header("Accept-Ranges", "bytes");
+        match head("origin") {
+            Some(o) if o == "http://tauri.localhost" => r.header("Access-Control-Allow-Origin", o).header("Access-Control-Expose-Headers", "content-range"),
+            _ => r,
+        }
+    };
+    let read = || -> Option<_> {
+        let mut f = std::fs::File::open(inside(req.uri().path())?).ok()?;
+        let n = f.metadata().ok().filter(|m| m.is_file())?.len();
+        let Some((at, len)) = span(head("range"), n) else { return answer(416).body(vec![]).ok() };
+        let mut buf = vec![0; len as usize];
+        f.seek(SeekFrom::Start(at)).ok()?;
+        f.read_exact(&mut buf).ok()?;
+        if head("range").is_some() { answer(206).header("Content-Range", format!("bytes {at}-{}/{n}", at + len - 1)) } else { answer(200) }.body(buf).ok()
+    };
+    read().unwrap_or_else(|| answer(404).body(vec![]).unwrap_or_default())
+}
+
+#[test]
+fn only_the_wallpaper_folder_is_served() {
+    assert!(inside("/loops%5Csnow%5Cframes.bin").unwrap().ends_with("loops\\snow\\frames.bin"));
+    assert!(inside("/a%20b%C3%A4.jpg").unwrap().ends_with("a bä.jpg"));
+    for bad in ["/", "/..%5Csetup.json", "/loops/../../setup.json", "/C%3A%5CWindows%5Cwin.ini", "/%5C%5Cserver%5Cx", "/x%", "/.."] {
+        assert!(inside(bad).is_none(), "{bad}");
+    }
+    assert_eq!(span(None, 10), Some((0, 10)));
+    assert_eq!(span(Some("bytes=2-4"), 10), Some((2, 3)));
+    assert_eq!(span(Some("bytes=8-99"), 10), Some((8, 2)));
+    assert_eq!(span(Some("bytes=5-"), 10), Some((5, 5)));
+    assert_eq!(span(Some("bytes=10-12"), 10), None);
+    assert_eq!(span(Some("bytes=0-1"), 0), None);
+}

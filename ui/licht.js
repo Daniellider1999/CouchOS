@@ -535,7 +535,7 @@ const SWAP_MS = 28, LIVE_MS = 450, PIC_H = STAGE_H, BLOBS = 10;
 let copies = {}, lite = new Set(), direct = false, gen = 0, liveT = 0, vid = null, vfile = '', vgen = 0, cv = null, stage = null, stageT = 0;
 const pics = new Map(), blobs = new Map();
 async function loadCopies() { try { copies = (await invoke('wallpaper_play')) || {}; } catch (e) { return; } if (licht()) stills(); }
-const path = f => T.core.convertFileSrc(WP_DIR + f);
+const path = f => T.core.convertFileSrc(f, 'wall');   // walls.rs: whole files or any part of them
 function file(name) { const c = copies[name]; return c ? 'play\\' + (lite.has(name) && c.lite ? c.lite : c.play) : name; }
 const grab = f => fetch(path(f)).then(r => { if (!r.ok) throw r.status; return r.blob(); });
 // a film in pieces: one read of 100 MB and more stopped the whole picture for about 110 ms (measured 2026-12-19)

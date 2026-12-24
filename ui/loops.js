@@ -9,7 +9,7 @@
 // Both start and end on the same picture; t = second of each picture, so that the movement never brakes to a stop there.
 // meta.first = idle rounds before the first big moment, meta.pause = rounds between. The stage (stage.js) draws them.
 let LOOP_LIST = [];
-const loopFile = f => window.__TAURI__.core.convertFileSrc(WP_DIR + 'loops\\' + f);
+const loopFile = f => window.__TAURI__.core.convertFileSrc('loops\\' + f, 'wall');
 const loopText = (m, lang) => { const l = LOOP_LIST.find(x => 'draw:loop-' + x.id === m); return l ? l[lang] || l.en || l.id : ''; };
 async function loadLoops() {
   try { const r = await fetch(loopFile('index.json'), { cache: 'no-store' }); LOOP_LIST = r.ok ? (await r.json()).filter(l => /^[\w-]+$/.test(l.id)) : []; } catch (e) { /* none, or busy: keep what is known */ }
@@ -28,13 +28,7 @@ function loopAt(m, t) {
 }
 const loopTime = {};                                 // where each one was left
 // reads pictures in its own thread: [number, folder, first picture, how many, bytes per picture, bytes of its motion]
-// (the app hands out at most 1000 KB per request: three pieces at a time)
-const LOOP_READ = `const MAX = 1024000;
-const part = async (f, a, n) => {
-  const out = new Uint8Array(n); let at = 0;
-  const one = async () => { while (at < n) { const o = at, k = Math.min(MAX, n - o); at += k; const r = await fetch(f, { headers: { range: 'bytes=' + (a + o) + '-' + (a + o + k - 1) } }); if (r.status !== 206) throw new Error(r.status + ' ' + f); const b = await r.arrayBuffer(); if (b.byteLength !== k) throw new Error('file too short'); out.set(new Uint8Array(b), o); } };
-  await Promise.all([one(), one(), one()]); return out.buffer;
-};
+const LOOP_READ = `const part = async (f, a, n) => { const r = await fetch(f, { headers: { range: 'bytes=' + a + '-' + (a + n - 1) } }); if (r.status !== 206) throw new Error(r.status + ' ' + f); const b = await r.arrayBuffer(); if (b.byteLength !== n) throw new Error('file too short'); return b; };
 onmessage = async e => { const [k, frames, flow, at, n, size, fs] = e.data; try { const [a, b] = await Promise.all([part(frames, at * size, n * size), part(flow, at * fs, n * fs)]); postMessage([k, a, b], [a, b]); } catch (x) { postMessage([k, null, String(x)]); } };`;
 function Loops(gl) {
   const X = gl.getExtension('EXT_texture_compression_rgtc'); if (!X) return null;

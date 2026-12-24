@@ -913,7 +913,7 @@ function npShow() {
   if (np) return;
   opened((tiles.find(t => t.view === 'nowplaying') || {}).id);
   np = { pic: null, playing: false, lastPlay: Date.now(), track: { title: null, pos: 0, at: Date.now(), dur: 0, playing: false }, shown: 0, opened: Date.now() };
-  $('np').hidden = false; document.body.classList.add('np-on');
+  npStay(); $('np').hidden = false; document.body.classList.add('np-on');
   $('np-title').textContent = ''; $('np-artist').textContent = tx('npLoading'); $('np-album').textContent = ''; $('np-state').textContent = '';
   $('np-cover').style.opacity = 0; FX.viz.back(null); FX.viz.ba = 0; $('np-cover').hidden = true;
   // the mini player's cover is already known: show it at once (it is also what the morph lands on)
@@ -1077,6 +1077,16 @@ function npHide() {
   FX.viz.show(false); invoke('audio_watch', { on: false }).catch(() => {});
   $('np').hidden = true; document.body.classList.remove('np-on'); wpDirty = true; update();
 }
+// B: the view fades out as it stands. A view transition blends two pictures of the whole screen while both sides keep drawing
+let npBye = null;
+function npLeave() {
+  np.closing = true;
+  if (RM.matches || !licht()) { vt(() => npHide()); return; }
+  const el = $('np'); npHide(); el.hidden = false;
+  npBye = el.animate({ opacity: [1, 0] }, { duration: 280, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+  npBye.onfinish = () => { el.hidden = true; npStay(); };
+}
+const npStay = () => { if (npBye) { npBye.onfinish = null; npBye.cancel(); npBye = null; } };
 async function npTick() {
   let d; try { d = await invoke('np_state'); } catch (e) { if (np) $('np-state').textContent = tx('serviceDown'); return; }
   if (!np) return;
@@ -1205,12 +1215,13 @@ async function npCmd(a) {
   npBusy = false; npTick();
 }
 function npKey(b) {
+  if (np.closing) return;   // the view is on its way out: a quick press after B must not skip a song
   const a = { a: 'playpause', left: 'prev', lb: 'prev', right: 'next', rb: 'next', up: 'volup', down: 'voldown' }[b];
   if (a) npCmd(a);
   else if (b === 'y') { prefs.lyrics = prefs.lyrics === false; savePrefs(); lyrLayout(true);
     toast(!lyr.lines && prefs.lyrics ? tx('noLyrics') : tx(prefs.lyrics ? 'lyrOn' : 'lyrOff'), 1800); }
   else if (b === 'x') jamKey();
-  else if (b === 'b') { if (jam.shown) jamPanel(null); else vt(() => npHide()); }
+  else if (b === 'b') { if (jam.shown) jamPanel(null); else npLeave(); }
   else if (b === 'view') {   // next look (skips "off"; the menu row can switch it off)
     const L = VIZ_MODES.slice(1), i = L.indexOf(vizMode()); vizSet(L[(i + 1) % L.length]); toast(tx('vizModes')[vizMode()], 1200); }
   else if (b === 'menu') {   // opens on the visualizer rows (look + the two sliders), the view stays behind
