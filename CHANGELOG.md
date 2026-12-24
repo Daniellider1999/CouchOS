@@ -10,6 +10,8 @@
   (2 to 4 s before) and need far less memory.
 - Animated paintings move at the full rate of the screen at rest (up to 120 a second) and leave the graphics chip to the menu while
   tiles move. When other work on the PC makes them late they take it slower for some minutes, not for good as before.
+- Fixed: an animated painting could stand still on one picture or move in jerks after a while. Where pictures follow each other
+  very quickly one could be left out when reading ahead. Two and a half seconds are always ready now.
 - Nothing is drawn while nobody sees it: on the black screen and behind an app the launcher needs almost no processor
   and graphics time. The start-up animations have the graphics chip to themselves.
 - Fixed: a quick press right after B in Now Playing could still skip a song, which also started paused music.

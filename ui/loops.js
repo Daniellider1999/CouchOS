@@ -49,18 +49,24 @@ function Loops(gl) {
     return p;
   }
   const wipe = p => { for (const t of p.tex) gl.deleteTexture(t); };
-  function empty(s) { if (!s) return; s.out = true; for (const p of s.have.values()) free.push(p); s.have.clear(); s.box.length = 0; }
+  function empty(s) { if (!s) return; s.out = true; for (const p of s.have.values()) free.push(p); s.have.clear(); for (const b of s.box) s.asked.delete(b[0]); s.box.length = 0; }
   // ---------- reading ahead ----------
   const reader = new Worker(URL.createObjectURL(new Blob([LOOP_READ], { type: 'text/javascript' }))), jobs = new Map();
   reader.onmessage = e => {
     const [k, a, b] = e.data, j = jobs.get(k); jobs.delete(k); if (!j) return; const s = j.s; s.busy--;
-    for (let i = 0; i < j.n; i++) s.asked.delete(j.at + i);
-    if (!a) { s.bad = (s.bad || 0) + 1; s.error = b; s.retry = performance.now() + 1000 * s.bad; return; }
+    if (!a) { for (let i = 0; i < j.n; i++) s.asked.delete(j.at + i); s.bad = (s.bad || 0) + 1; s.error = b; s.retry = performance.now() + 1000 * s.bad; return; }
     s.bad = 0; if (s.out) return;
     for (let i = 0; i < j.n; i++) s.box.push([j.at + i, new Uint8Array(a, i * s.size, s.size), new Int8Array(b, i * s.fs, s.fs)]);
   };
-  const AHEAD = .7, STEP = 1 / 30;                   // seconds that are always ready
-  function soon(s) { const l = []; for (let x = 0; x < AHEAD; x += STEP) { const [i, n] = loopAt(s.m, s.t + x * Math.max(1, me.speed)); if (!l.includes(i)) l.push(i); if (!l.includes(n)) l.push(n); } return l; }
+  const AHEAD = 2.5;                                 // seconds that are always ready: a read takes 150 ms on a mini-PC, and a quick moment needs 60 pictures in one second
+  // every picture of the next second, in order. The steps are finer than the smallest gap between two pictures (6 ms in a
+  // quick moment): with 1/30 s a picture could be left out, was never asked for, and the painting stood still on it for good
+  function soon(s) {
+    if (s.list && s.listT <= s.t && s.t - s.listT < .02 && s.listV === me.speed) return s.list;
+    const l = new Set(), v = Math.max(1, me.speed);
+    for (let x = 0; x < AHEAD; x += s.step) { const [i, n] = loopAt(s.m, s.t + x * v); l.add(i); l.add(n); }
+    s.listT = s.t; s.listV = me.speed; return s.list = [...l];
+  }
   function feed(s, most) {                           // ask for what is missing, take over what has arrived
     const l = soon(s); clock++; for (const i of l) { const p = s.have.get(i); if (p) p.used = clock; }
     if (s.busy < 2 && !(s.retry > performance.now())) for (const i of l) {
@@ -71,7 +77,8 @@ function Loops(gl) {
       if (s.busy > 1) break;
     }
     for (; most > 0 && s.box.length; most--) {
-      const [i, d, f] = s.box.shift(), m = s.m; let p;
+      const [i, d, f] = s.box.shift(), m = s.m; let p; s.asked.delete(i);
+      if (s.have.has(i)) { most++; continue; }
       if (s.have.size < s.keep) p = place(m); else { let old = -1, u = Infinity; for (const [k, v] of s.have) if (v.used < u) { u = v.used; old = k; } p = s.have.get(old); s.have.delete(old); }
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); const y = m.w * m.h / 2;
       gl.bindTexture(gl.TEXTURE_2D, p.tex[0]); gl.compressedTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, m.w, m.h, FMT[0], d.subarray(0, y));
@@ -89,8 +96,11 @@ function Loops(gl) {
       s.w = (async () => {
         const r = await fetch(loopFile(s.id + '\\meta.json')); if (!r.ok) throw new Error(s.id + ' ' + r.status); const m = s.m = await r.json();
         s.size = m.w * m.h * 3 / 4; s.fs = m.fw * m.fh * 4;
-        s.keep = Math.min(m.n, (m.clips ? m.clips[0].n : 0) + 26);
-        while (!(ready(s, s.t) && ready(s, s.t + .25))) {
+        s.keep = Math.min(m.n, (m.clips ? m.clips[0].n : 0) + 80);
+        s.step = 1 / 60; for (const c of m.clips || []) c.t.forEach((t, i) => { s.step = Math.min(s.step, Math.max(.001, ((i + 1 < c.n ? c.t[i + 1] : c.len) - t) * .8)); });
+        const lead = m.clips && loopAt(m, s.t)[3] ? 1 : .25;   // started in the middle of a big moment: a longer run-up
+        const can = () => { for (let x = 0; x <= lead; x += s.step) if (!ready(s, s.t + x)) return false; return true; };
+        while (!can()) {
           if (gone() || s.out) throw 'gone'; if (s.bad > 3) throw new Error(s.error);
           feed(s, 1); await wait();
         }

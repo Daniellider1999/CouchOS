@@ -598,8 +598,8 @@ function setup() {
     if (c !== cv) return; wallLog('stage: graphics reset, starting again'); const m = curWp; dropStage(); curWp = ''; wpMediaName = null;
     setTimeout(() => { if (licht() && !curWp) { show(m, false); stills(); } }, 2000);
   });
-  delete prefs.loopsH; delete prefs.loopsFps; delete prefs.picFps;   // measured with the engine before ui/stage.js
-  const opt = { busy, height: prefs.picH || PIC_H, fps: 120, moving: () => Date.now() - lastInput < 1500, onslow: (f, m) => wallLog(`${f} pictures a second for ${m} min, then another try`), onsize: h => { prefs.picH = h; savePrefs(); wallLog(`pictures came late, ${h} lines from now on`); } };
+  delete prefs.loopsH; delete prefs.loopsFps; delete prefs.picFps; delete prefs.picH;   // measured with the engine before ui/stage.js
+  const opt = { busy, height: PIC_H, fps: 120, moving: () => Date.now() - lastInput < 1500, onslow: (f, m) => wallLog(`${f} pictures a second for ${m} min, then another try`), onsize: h => wallLog(`pictures came late, ${h} lines for some minutes`) };
   stage = Stage(c, opt); wallLog(stage.plain ? 'stage: no WebGL 2, plain pictures' : 'stage: ready');
 }
 function dropStage() { const st = stage; stage = cv = null; stageOn = false; clearTimeout(stageT); document.body.classList.remove('wv-lit'); pics.clear(); if (st) st.destroy(); }
@@ -717,7 +717,7 @@ setInterval(() => {
 }, 3000);
 let wallN = 0; setInterval(() => {
   const w = wallOn ? wall : stage && stage.playing ? stage : null; if (!w || !w.running || wallN++ % 30 !== 1) return;
-  const s = w.stats(); if (s) wallLog(`${curWp.slice(5)} ${w.height} lines: ${s.fps} fps, 99 % within ${s.p99} ms, worst ${s.max} ms, late ${s.late}`); w.reset();
+  const s = w.stats(); if (s) wallLog(`${curWp.slice(5)} ${w.height} lines: ${s.fps} fps, 99 % within ${s.p99} ms, worst ${s.max} ms, late ${s.late}${w === stage && stage.paintings ? `, painting waited ${stage.paintings.waited}` : ''}`); w.reset();
 }, 10000);
 
 // the focus rests: load the film and let it take over from its still

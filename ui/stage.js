@@ -99,13 +99,13 @@ void main(){vec2 p=gl_FragCoord.xy/R;if(flip>.5)p.y=1.-p.y;
   // When its pictures keep coming late at rest (about 10 s): every 2nd refresh for some minutes, then another try, each time
   // later, as it may have been something else on the PC. Still late: fewer lines. A press or a painting being loaded may
   // cost a picture, that says nothing about the PC.
-  const times = [], gaps = []; const FULL = opt.fps || 120; let fps = FULL, again = 0, wait = 3 * 6e4, last = 0, lastRaf = 0, long = 0, every = 1, tick = 0, seen = 0, lateN = 0, bad = 0, hz = 60;
+  const times = [], gaps = []; const FULL = opt.fps || 120, FULLH = H; let fps = FULL, again = 0, wait = 3 * 6e4, last = 0, lastRaf = 0, long = 0, every = 1, tick = 0, seen = 0, lateN = 0, bad = 0, hz = 60;
   function frame(now) {
     const move = run(lastRaf ? Math.min(50, now - lastRaf) : 8) || now < fade.at + fade.ms * 1.25 + 20 || dirty, live = on && !held;
     if (!move && !live) { raf = 0; last = lastRaf = 0; return; }
     raf = requestAnimationFrame(frame); dirty = false;
     if (lastRaf) { gaps.push(now - lastRaf); if (gaps.length >= 40) { hz = 1000 / gaps.sort((a, b) => a - b)[20]; every = Math.max(1, Math.round(hz / fps - .1)); gaps.length = 0; } } lastRaf = now;
-    if (again && now > again) { again = 0; fps = FULL; gaps.length = 0; every = Math.max(1, Math.round(hz / fps - .1)); }
+    if (again && now > again) { again = 0; fps = FULL; gaps.length = 0; every = Math.max(1, Math.round(hz / fps - .1)); if (H !== FULLH) size(FULLH); }
     if (++tick % (hz / every > 100 && opt.moving && opt.moving() ? 2 * every : every) && !move) return;
     const dt = last ? now - last : 0, late = dt > 1600 * every / hz; last = now;
     if (live) paintings.go(Math.min(dt, 100) / 1000);
@@ -117,11 +117,12 @@ void main(){vec2 p=gl_FragCoord.xy/R;if(flip>.5)p.y=1.-p.y;
       if (bad > (hz / every > 70 ? 3 : 1)) {
         bad = 0;
         if (hz / every > 70) { fps = 60; gaps.length = 0; again = now + wait; if (opt.onslow) opt.onslow(60, Math.round(wait / 6e4)); wait = Math.min(wait * 2, 60 * 6e4); }
-        else if (H > 1080) { H = Math.max(1080, Math.round(H * .875 / 2) * 2); W = Math.round(H * 16 / 9); canvas.width = W; canvas.height = H; render(now); if (opt.onsize) opt.onsize(H); }
+        else if (H > 1080) { size(Math.max(1080, Math.round(H * .875 / 2) * 2)); render(now); again = again || now + wait; if (opt.onsize) opt.onsize(H); }
         times.length = 0; long = 0;
       }
     }
   }
+  function size(h) { H = h; W = Math.round(H * 16 / 9); canvas.width = W; canvas.height = H; }
   const kick = () => { dirty = true; if (!raf) raf = requestAnimationFrame(frame); };
   return {
     gl, paintings, times, plain: false,
