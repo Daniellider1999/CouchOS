@@ -598,7 +598,8 @@ function setup() {
     if (c !== cv) return; wallLog('stage: graphics reset, starting again'); const m = curWp; dropStage(); curWp = ''; wpMediaName = null;
     setTimeout(() => { if (licht() && !curWp) { show(m, false); stills(); } }, 2000);
   });
-  const opt = { busy: () => Date.now() - lastInput < 5000, height: prefs.loopsH || PIC_H, fps: prefs.loopsFps || 120, onslow: f => { prefs.loopsFps = f; savePrefs(); wallLog(`${f} pictures a second from now on, evenly`); }, onsize: h => { prefs.loopsH = h; savePrefs(); wallLog(`pictures came late, ${h} lines from now on`); } };
+  delete prefs.loopsH; delete prefs.loopsFps; delete prefs.picFps;   // measured with the engine before ui/stage.js
+  const opt = { busy, height: prefs.picH || PIC_H, fps: 120, moving: () => Date.now() - lastInput < 1500, onslow: (f, m) => wallLog(`${f} pictures a second for ${m} min, then another try`), onsize: h => { prefs.picH = h; savePrefs(); wallLog(`pictures came late, ${h} lines from now on`); } };
   stage = Stage(c, opt); wallLog(stage.plain ? 'stage: no WebGL 2, plain pictures' : 'stage: ready');
 }
 function dropStage() { const st = stage; stage = cv = null; stageOn = false; clearTimeout(stageT); document.body.classList.remove('wv-lit'); pics.clear(); if (st) st.destroy(); }
@@ -658,12 +659,14 @@ function show(m, fade) {
 // back goes on exactly there.
 const isLoop = n => n.startsWith('loop-'), WAN = {}, wallTried = new Set();
 let wall = null, wallC = null, wallOn = false, wallT = 0;      // Wanderer, when it is on screen (or on its way out)
+// late pictures count only at rest: not after a press, while the launcher starts, or while Wanderer is being built
+const busy = () => Date.now() - lastInput < 5000 || performance.now() < 45000 || !!(WAN.p && !WAN.w);
 const wallLog = msg => invoke('ui_log', { msg: 'wallpaper ' + msg }).catch(() => {});
 function makeWall() {
   const e = WAN; if (e.p) return e.p;
   setup(); const c = e.c = document.createElement('canvas'); c.style.visibility = 'hidden'; vid.after(c);
   c.addEventListener('webglcontextlost', () => { if (c !== e.c) return; wallLog('wanderer: graphics reset, starting again'); dropWall(); if (curWp === 'draw:wanderer') { curWp = ''; setTimeout(() => { if (!curWp) show('draw:wanderer', false); }, 2000); } });
-  const opt = { busy: () => Date.now() - lastInput < 5000, height: prefs.wallH || 1440, quality: .5, speed: wpSpeed(), fps: 60, onsize: h => { prefs.wallH = h; savePrefs(); wallLog(`wanderer: pictures came late, ${h} lines from now on`); } };
+  const opt = { busy, height: prefs.wallH || 1440, quality: .5, speed: wpSpeed(), fps: 60, onsize: h => { prefs.wallH = h; savePrefs(); wallLog(`wanderer: pictures came late, ${h} lines from now on`); } };
   const p = e.p = new Promise((ok, no) => {
     let w = null, up = false; const go = () => { if (w && up) { w.stop(); if (c !== e.c) { w.destroy(); return no('gone'); } e.w = w; wallLog('wanderer: ready'); ok(w); } };
     opt.onready = () => { up = true; setTimeout(go); };

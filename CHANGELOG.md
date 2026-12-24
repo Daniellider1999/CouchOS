@@ -4,10 +4,12 @@
 
 - Style Lichtspiel runs much smoother on a 4K screen. The wallpaper, the change between two wallpapers and the dark shade over
   them are one picture now instead of several see-through layers (`ui/stage.js`). On a mini-PC with a Radeon 760M at 4K and 120 Hz,
-  moving through the tiles went from about 75 to 112 pictures a second and the longest hang from 950 to about 60 ms.
+  moving through the tiles went from about 75 to 110-120 pictures a second and the longest hang from 950 to about 60 ms.
 - Now Playing: cover, visualizer and vignette are one picture as well, 60 -> 120 pictures a second. It closes with a plain fade.
 - Animated paintings are read from the disk while they play instead of being loaded first: they start after about 0.6 s
   (2 to 4 s before) and need far less memory.
+- Animated paintings move at the full rate of the screen at rest (up to 120 a second) and leave the graphics chip to the menu while
+  tiles move. When other work on the PC makes them late they take it slower for some minutes, not for good as before.
 - Nothing is drawn while nobody sees it: on the black screen and behind an app the launcher needs almost no processor
   and graphics time. The start-up animations have the graphics chip to themselves.
 - Fixed: a quick press right after B in Now Playing could still skip a song, which also started paused music.
