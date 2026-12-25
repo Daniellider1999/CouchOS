@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 1.3.0
 
 - Style Lichtspiel runs much smoother on a 4K screen. The wallpaper, the change between two wallpapers and the dark shade over
   them are one picture now instead of several see-through layers (`ui/stage.js`). On a mini-PC with a Radeon 760M at 4K and 120 Hz,
