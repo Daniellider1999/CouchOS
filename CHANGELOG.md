@@ -14,6 +14,9 @@
   very quickly one could be left out when reading ahead. Two and a half seconds are always ready now.
 - Nothing is drawn while nobody sees it: on the black screen and behind an app the launcher needs almost no processor
   and graphics time. The start-up animations have the graphics chip to themselves.
+- New, optional: a quiet restart about once a week at night (`tools/night-restart.ps1 -Install`, then `-On`). Only when the TV has
+  been off for 30 minutes and no episode, stream, music, download or remote connection is running. Couch OS starts without
+  animation and sound afterwards and checks that everything is back. Needs Home Assistant.
 - Fixed: a quick press right after B in Now Playing could still skip a song, which also started paused music.
 
 ## 1.2.0

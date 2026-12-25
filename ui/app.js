@@ -205,6 +205,7 @@ const STR = {
     date: (d, D, M) => D[d.getDay()] + ', ' + d.getDate() + '. ' + M[d.getMonth()],
     hOpen: 'Öffnen', hBack: 'Zurück', hMenu: 'Anpassen', miniKick: 'Läuft gerade', miniFull: 'Vollbild', npKick: 'Läuft gerade · Spotify',
     npTitle: 'Titel', npVol: 'Lautstärke', langChanged: 'Sprache: Deutsch',
+    nightBad: n => 'Nach dem Neustart in der Nacht fehlt: ' + n,
     sbar: 'Soundbar startet neu', sbarSub: 'Der Fernseher wird kurz schwarz und geht von selbst wieder an',
     running: 'Läuft im Hintergrund · A zum Fortsetzen',
     npLyrics: 'Liedtext', lyrOn: 'Liedtext an', lyrOff: 'Liedtext aus', noLyrics: 'Kein Liedtext gefunden',
@@ -303,6 +304,7 @@ const STR = {
     date: (d, D, M) => D[d.getDay()] + ', ' + d.getDate() + ' ' + M[d.getMonth()],
     hOpen: 'Open', hBack: 'Back', hMenu: 'Menu', miniKick: 'Now playing', miniFull: 'Full screen', npKick: 'Now playing · Spotify',
     npTitle: 'Track', npVol: 'Volume', langChanged: 'Language: English',
+    nightBad: n => 'Not back after the restart in the night: ' + n,
     sbar: 'Soundbar is restarting', sbarSub: 'The TV goes dark for a few seconds and comes back by itself',
     running: 'Running in the background · A to continue',
     npLyrics: 'Lyrics', lyrOn: 'Lyrics on', lyrOff: 'Lyrics off', noLyrics: 'No lyrics found',
@@ -417,7 +419,7 @@ async function loadConfig() {
   const saved = tiles.findIndex(t => t.id === prefs.focus);
   focus = saved >= 0 ? saved : Math.min(focus, Math.max(0, tiles.length - 1));
   buildDock(); update(); animeFetch();
-  if (!loadConfig.done) { loadConfig.done = true; playIntro(); }   // intro once at start (not on every tiles.json reload)
+  if (!loadConfig.done) { loadConfig.done = true; playIntro(c.quiet); }   // intro once at start (not on every tiles.json reload)
 }
 function buildDock() {
   // <em class="sub"> = the tile's status line; only the grid and list layouts show it
@@ -1701,8 +1703,9 @@ function playReturn() {
   clearTimeout(playReturn.t); playReturn.t = setTimeout(() => u.classList.remove('ret'), 1100);
   dockFresh(); $('h-name').dataset.txt = ''; update();
 }
-function playIntro() {
+function playIntro(quiet) {
   const c = $('cover'); if (c) c.remove();   // black since the page opened: no glimpse of the home screen before the start-up
+  if (quiet) { if (licht()) { LI.wake(); LI.first(); } return; }   // the PC restarted itself in the night: no animation, no sound
   if (licht()) { if (!ov) LI.boot(); return; }
   if (RM.matches || ov) return;
   const el = $('intro');
@@ -1923,6 +1926,14 @@ function soundbar(s) {
   sbarOn = on; el.classList.toggle('show', on);
   invoke('ui_log', { msg: 'soundbar restart message ' + (on ? 'on' : 'off') + ` (TV ${s.tv})` }).catch(() => {});
 }
+// the night restart (tools/night-restart.ps1) did not bring everything back: say so once, when somebody sees it
+let nightSaid = false;
+function nightNotice(s, seen) {
+  if (!s.night) { nightSaid = false; return; }
+  if (nightSaid || !seen || np || ov || s.active || s.stream || (licht() && LI.booting())) return;
+  nightSaid = true; toast(tx('nightBad', (s.night.missing || []).join(', ')), 15000);
+  invoke('action', { name: 'night_seen' }).catch(() => {});
+}
 let wasOnHdmi4 = null;
 function onStatus(s) {
   if (!s) return;
@@ -1931,7 +1942,7 @@ function onStatus(s) {
   if (onHdmi4 && wasOnHdmi4 === false) { lastInput = Date.now(); idle(); if (!np) playIntro(); }   // TV just switched to the Couch UI
   if (s.service) wasOnHdmi4 = onHdmi4;
   if (s.active && s.active !== status.active) opened(s.active);   // also what a voice command or another device started
-  status = s; renderStatus(); update(); miniUpdate(); albumAccent();
+  status = s; renderStatus(); update(); miniUpdate(); albumAccent(); nightNotice(s, onHdmi4);
   const w = weatherKind(s.weather);
   if (w !== wx) { wx = w; wpDirty = true; }
   const tint = !!(s.spotify && s.spotify.state === 'playing');

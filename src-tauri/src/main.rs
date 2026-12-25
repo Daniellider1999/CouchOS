@@ -1370,6 +1370,9 @@ fn status_json(sh: &Shared) -> Value {
     if let Value::Object(m) = &mut s {
         m.insert("stream".into(), json!(sh.stream.load(SeqCst)));
         m.insert("update".into(), update::status());
+        if let Some(n) = std::fs::read_to_string(night_file()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+            m.insert("night".into(), n);
+        }
         m.insert("pads".into(), sh.pads.lock().unwrap().clone());
         m.insert("active".into(), json!(sh.active.lock().unwrap().as_ref().map(|a| a.id.clone())));
         // Spotify on this PC: the local media session is current to the second, HA lags 10-30 s behind
@@ -1500,7 +1503,27 @@ fn shared(app: &AppHandle) -> Arc<Shared> {
 
 #[tauri::command]
 fn get_config(app: AppHandle) -> Value {
-    config_json(&shared(&app))
+    let mut c = config_json(&shared(&app));
+    c["quiet"] = json!(quiet_start());
+    c
+}
+
+/// tools/night-restart.ps1 restarted this PC: it leaves the file "quiet-start", and the home screen comes up without
+/// animation and sound. Only the first page load after it counts.
+fn quiet_start() -> bool {
+    let p = setup::get().home().join("logs").join("quiet-start");
+    let Ok(m) = std::fs::metadata(&p) else { return false };
+    let fresh = m.modified().ok().and_then(|t| t.elapsed().ok()).map_or(false, |d| d < Duration::from_secs(30 * 60));
+    let _ = std::fs::remove_file(&p);
+    if fresh {
+        log("quiet start after the night restart");
+    }
+    fresh
+}
+
+/// what did not come back after the night restart ({"missing": [..]}), until the page has shown it
+fn night_file() -> std::path::PathBuf {
+    setup::get().home().join("logs").join("night-notice.json")
 }
 
 #[tauri::command]
@@ -1544,6 +1567,7 @@ fn action(app: AppHandle, name: String) -> Result<String, String> {
             app.restart();
         }
         "update" => update::install(&app),
+        "night_seen" => std::fs::remove_file(night_file()).map(|_| "ok".into()).map_err(|e| e.to_string()),
         "setup" if !setup::get().locked => {
             std::process::Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
                 .args(["--after-setup", "--setup"]).spawn().map_err(|e| e.to_string())?;
