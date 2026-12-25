@@ -17,6 +17,8 @@
 - New, optional: a quiet restart about once a week at night (`tools/night-restart.ps1 -Install`, then `-On`). Only when the TV has
   been off for 30 minutes and no episode, stream, music, download or remote connection is running. Couch OS starts without
   animation and sound afterwards and checks that everything is back. Needs Home Assistant.
+- Style Lichtspiel: the new episodes and next releases above the Anime tile stay hidden until you press Up. Down or B puts them
+  away again, and a hint at the bottom shows when there is something.
 - Fixed: a quick press right after B in Now Playing could still skip a song, which also started paused music.
 
 ## 1.2.0

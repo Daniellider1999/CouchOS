@@ -15,7 +15,7 @@ const G = {
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   move: '<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>', pen: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>',
   eye: '<path d="M4 4l16 16M9.5 6.3A9.6 9.6 0 0 1 12 6c5 0 8 6 8 6a14 14 0 0 1-2.4 3.1M14.5 17.4A8 8 0 0 1 12 18c-5 0-8-6-8-6a14 14 0 0 1 3.3-3.9"/>',
-  pic: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M4 16l5-5 4 4 2.5-2.5L20 17"/>', down: '<path d="M6 9l6 6 6-6"/>',
+  pic: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M4 16l5-5 4 4 2.5-2.5L20 17"/>', down: '<path d="M6 9l6 6 6-6"/>', up: '<path d="M6 15l6-6 6 6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', list: '<path d="M5 7h14M5 12h14M5 17h9"/>', load: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', people: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.5-3.5 2.7-5 5.500-5s5 1.500 5.500 5M16 7a3 3 0 0 1 0 5.500M17.500 14.500c1.800.6 2.800 2.200 3 4.500"/>',
 };
 const g = k => k === 'none' ? '<svg class="ic"></svg>' : G[k] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${G[k]}</svg>` : svg(k);
@@ -41,7 +41,7 @@ const DE = {
   liBootT: { random: 'jedes Mal eine andere, nie zweimal dieselbe', light: 'ein Fernseher im dunklen Wohnzimmer, dann hinein', corona: 'eine Sonnenfinsternis wird zum Rahmen der Karte', flaps: 'eine Anzeigetafel klappt zum Namen um', window: 'Regen, Neonlicht und ein Fenster, das deins ist', drops: 'ein Tropfen teilt sich in deine Kacheln', strings: 'gezupfte Linien aus Licht', classic: 'eine Lichtlinie und der Name, am kürzesten', off: 'der Startbildschirm ist sofort da' },
   liSoundV: { match: 'Passend zur Animation', projector: 'Projektor', felt: 'Filz', glass: 'Glas', off: 'Aus' }, liStyleS: 'Saga und Horizont sind die bisherigen Looks', liOffline: 'Home Assistant nicht erreichbar', liUpd: () => `Couch OS ${status.update} ist da: ≡ Menü`, liSvc: 'Couch-OS-Dienst nicht erreichbar',
   liSpeedS: 'Szenen, Himmel und Videos, 1× ist am flüssigsten',
-  liMore: 'Mehr', liGoOn: 'Angefangene Serien', liFetch: 'Jetzt suchen',
+  liMore: 'Mehr', liUp: 'Neue Folgen', liGoOn: 'Angefangene Serien', liFetch: 'Jetzt suchen',
   liNewEps: n => n === 1 ? '1 neue Folge' : n + ' neue Folgen', liNoNew: 'Keine neue Folge', liAllWeek: 'Ganze Woche',
 };
 const EN = {
@@ -64,7 +64,7 @@ const EN = {
   liBootT: { random: 'a different one each time, never the same twice in a row', light: 'a TV in a dark living room, then into it', corona: 'an eclipse becomes the frame of the card', flaps: 'a departure board turns over to the name', window: 'rain, neon and one window that is yours', drops: 'a drop splits into your tiles', strings: 'plucked lines of light', classic: 'a line of light and the name, the shortest', off: 'the home screen is there at once' },
   liSoundV: { match: 'Matches the animation', projector: 'Projector', felt: 'Felt', glass: 'Glass', off: 'Off' }, liStyleS: 'Saga and Horizont are the previous looks', liOffline: 'Home Assistant is not reachable', liUpd: () => `Couch OS ${status.update} is here: ≡ Menu`, liSvc: 'The Couch OS service is not reachable',
   liSpeedS: 'scenes, sky and videos, 1× is the smoothest',
-  liMore: 'More', liGoOn: 'Started shows', liFetch: 'Look for it now',
+  liMore: 'More', liUp: 'New episodes', liGoOn: 'Started shows', liFetch: 'Look for it now',
   liNewEps: n => n === 1 ? '1 new episode' : n + ' new episodes', liNoNew: 'No new episode', liAllWeek: 'Whole week',
 };
 
@@ -102,10 +102,11 @@ const epLine = it => (it.ep != null ? tx('asEp', it.ep) : '') + (it.epTitle && !
 
 // ---------- the Anime tile: new episodes of the shows being watched, right above the row (2026-12-18) ----------
 // Ready ones first (A plays), then those that aired but are not here yet (what they wait for), and the next releases as
-// a list. Up goes into the cards. The whole block stays in the page, so it appears together with the focus.
+// a list. The block stays hidden until Up is pressed on the tile (s.r = 'n'); Down or B puts it away again (2026-12-25).
 const STRIP = 3;
 const shelfNow = () => [...animeHome(), ...anime.coming].slice(0, STRIP);
-const stripOn = () => { const t = tile(); return !!t && t.id === 'anime' && (shelfNow().length > 0 || anime.airing.length > 0); };
+const stripHas = () => { const t = tile(); return !!t && t.id === 'anime' && (shelfNow().length > 0 || anime.airing.length > 0); };
+const stripOn = () => s.r === 'n' && stripHas();
 const wait = it => { const t = comingText(it).split(' · '); return comingWay(it) ? t.join(', ') : t[0]; };   // on a card: without the time of the next try
 function drawStrip() {
   const L = shelfNow(), air = anime.airing.slice(0, 4), more = animeHome().length + anime.coming.length - L.length;
@@ -169,7 +170,7 @@ function heroNow() {
   const t = tile(); let h, p, q = '';
   if (t) {
     h = tl(t, 'name'); p = tl(t, 'line'); q = live(t);
-    if (t.id === 'anime' && stripOn()) { const n = animeHome().length; p = n ? tx('liNewEps', n) : tx('liNoNew'); q = ''; }
+    if (t.id === 'anime' && stripHas()) { const n = animeHome().length; p = n ? tx('liNewEps', n) : tx('liNoNew'); q = ''; }
     if (t.id === 'musik' && music()) { p = music().title + (music().artist ? ', ' + music().artist : ''); q = music().state === 'playing' ? tx('liNp') : tx('paused'); }
   } else { const c = cont(); h = c.title; p = c.line; q = c.neu ? tx('liNew') : ''; }
   const size = h.length > 44 ? 's' : h.length > 18 ? 'm' : 'l';
@@ -190,7 +191,8 @@ const below = m => m.btn ? m.btn.map(b => b[1]).join(', ') : m.peek;   // what D
 function place() {                                   // everything that depends on the focus
   if (!s.k['li-apps'] && !arrange) return update();   // just after arranging: the row must be drawn again first
   const m = more(), t = tile(), tr = mode(), gone = tr !== 'direct' && s.ms > 100 && (s.dir === 'left' || s.dir === 'right') && !s.r ? heroOut() : null;
-  drawStrip(); if (s.r === 'n') { if (!stripOn() || !shelfNow().length) s.r = 0; else s.col = Math.min(s.col, shelfNow().length - 1); }
+  if (s.r === 'n') { if (!stripHas()) s.r = 0; else s.col = Math.max(0, Math.min(s.col, shelfNow().length - 1)); }
+  drawStrip();
   if (s.r === 1 && !m) s.r = 0;
   if (m && s.r === 1) s.col = Math.min(s.col, (m.items || m.btn).length - 1);
   E('li').style.setProperty('--dx', s.dir === 'left' ? '-3.2rem' : s.dir === 'right' ? '3.2rem' : '0');
@@ -201,8 +203,9 @@ function place() {                                   // everything that depends 
       (m.air.length ? `<div class="rel"><h3>${esc(tx('liSoon'))}</h3>${m.air.map(a => `<p><b>${esc(a.title)}</b><span>${esc(tx('airEp', a.ep))}, ${esc(airWhen(a.at))}</span></p>`).join('')}</div>` : '')
     : m.btn.map((b, i) => fx(1, i, 'bigb', g(b[0]) + `<div><b>${esc(b[1])}</b><span>${esc(b[2])}</span></div>`)).join('')) + '</div>');
   E('li').classList.toggle('down', s.r === 1);
-  const a = s.r === 'n' ? tx(shelfNow()[s.col].coming ? comingWay(shelfNow()[s.col]) ? 'liPage' : 'liFetch' : 'liPlay') : s.r ? (m.items ? tx('liPlay') : tx('liChoose')) : s.c ? tx('liOpen') : cont().it ? tx('liPlay') : tx('liOpen');
-  put('li-foot', [a, s.r, m && below(m), prefs.lang, kbdMode].join('|'), (!s.r && m ? `<span class="l"><span class="dn"><i>${g('down')}</i><b>${esc(tx('liMore'))}: ${esc(below(m))}</b></span></span>` : '') + hint([['A', a], ['X', tx('liOptions')], ['Y', tx('liNp')], ...(s.r ? [['B', tx('liBack')]] : []), ['≡', tx('liMenu')]]));
+  const up = !s.r && stripHas() ? tx(shelfNow().length ? 'liUp' : 'liSoon') : '', x = shelfNow()[s.col];
+  const a = s.r === 'n' ? !x ? '' : tx(x.coming ? comingWay(x) ? 'liPage' : 'liFetch' : 'liPlay') : s.r ? (m.items ? tx('liPlay') : tx('liChoose')) : s.c ? tx('liOpen') : cont().it ? tx('liPlay') : tx('liOpen');
+  put('li-foot', [a, s.r, up, m && below(m), prefs.lang, kbdMode].join('|'), (!s.r && (m || up) ? `<span class="l">${up ? `<span class="dn"><i>${g('up')}</i><b>${esc(up)}</b></span>` : ''}${m ? `<span class="dn"><i>${g('down')}</i><b>${esc(tx('liMore'))}: ${esc(below(m))}</b></span>` : ''}</span>` : '') + hint([...(a ? [['A', a]] : []), ['X', tx('liOptions')], ['Y', tx('liNp')], ...(s.r ? [['B', tx('liBack')]] : []), ['≡', tx('liMenu')]]));
   const bad = !status.service ? (status.ts || s.seen ? tx('liSvc') : '') : SETUP.ha && !status.ha ? tx('liOffline') : status.update ? tx('liUpd') : ''; if (status.service) s.seen = true;
   put('li-warn', bad, esc(bad));
   light(`${s.r}-${s.r ? s.col : s.c}`);
@@ -246,7 +249,7 @@ function key(b) {
     if (b === 'a' && it) { press(); if (!it.coming) return animePlay(it); if (comingWay(it)) return showPage(it); fetchEp(it); }
     return b === 'up' ? buzz('edge') : undefined;
   }
-  if (b === 'up' && !s.r && stripOn() && shelfNow().length) { s.dir = 'up'; s.r = 'n'; s.col = 0; buzz('tick'); return place(); }
+  if (b === 'up' && !s.r && stripHas()) { s.dir = 'up'; s.r = 'n'; s.col = 0; buzz('tick'); return place(); }
   if (s.r) {
     const L = m ? m.items || m.btn : [];
     if (b === 'up' || b === 'b') { s.dir = 'up'; s.r = 0; buzz('tick'); return place(); }
@@ -299,7 +302,7 @@ function arrangeRender() {
 // ---------- options (X): everything else the lit thing can do, in words ----------
 function options() {
   const m = more(), t = tile(); buzz('select');
-  if (s.r === 'n') return openOpt(epOpts(shelfNow()[s.col]));
+  if (s.r === 'n' && shelfNow()[s.col]) return openOpt(epOpts(shelfNow()[s.col]));
   if (s.r && m && m.items) return openOpt(epOpts(m.items[s.col]));
   if (!t) { const c = cont(); if (c.it) return openOpt(epOpts(c.it)); if (c.t) return openOpt(appOpts(c.t)); return; }
   openOpt(appOpts(t));
