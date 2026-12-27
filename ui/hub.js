@@ -53,7 +53,7 @@ Object.assign(STR.de, {
   stDone: 'Schon gesehen', stDoneSub: 'Alle Folgen gesehen', stDrop: 'Abgebrochen', stDropSub: 'Nicht weitergeschaut', stRe: 'Nochmal schauen', stReSub: 'Rewatch, neue Folgen laden von selbst',
   stDel: 'Von der Liste nehmen', stDelSub: 'Fortschritt auf AniList wird gelöscht', stNow: 'jetzt',
   pickFoot: '<i>A</i>übernehmen · ←→ Folge · <i>B</i>abbrechen', pickFootL: '<i>A</i>wählen · <i>B</i>abbrechen',
-  setOk: (t, s) => t + ': ' + (tx('onList')[s] || s), setDel: t => t + ': von der Liste genommen', setQueued: n => n === 1 ? ' · 1 Folge wird geladen' : ' · ' + n + ' Folgen werden geladen',
+  setOk: (t, s) => t + ': ' + (tx('onList')[s] || s), setSlow: t => t + ': AniList braucht länger, wird noch gespeichert …', setDel: t => t + ': von der Liste genommen', setQueued: n => n === 1 ? ' · 1 Folge wird geladen' : ' · ' + n + ' Folgen werden geladen',
   // browse
   fGenre: 'Genre', fFormat: 'Format', fStatus: 'Status', fSeason: 'Saison', fSort: 'Sortierung', fAll: 'Alle', fSearch: 'Suche', fSearchNone: 'Titel suchen …',
   sortN: { POPULARITY_DESC: 'Beliebt', TRENDING_DESC: 'Im Trend', SCORE_DESC: 'Bestbewertet', START_DATE_DESC: 'Neueste', TITLE_ROMAJI: 'Titel A–Z', SEARCH_MATCH: 'Beste Treffer' },
@@ -116,7 +116,7 @@ Object.assign(STR.en, {
   stDone: 'Already watched', stDoneSub: 'All episodes watched', stDrop: 'Dropped', stDropSub: 'Stopped watching', stRe: 'Rewatch', stReSub: 'Watching again, new episodes download by themselves',
   stDel: 'Remove from my list', stDelSub: 'Deletes the progress on AniList', stNow: 'now',
   pickFoot: '<i>A</i>apply · ←→ episode · <i>B</i>cancel', pickFootL: '<i>A</i>choose · <i>B</i>cancel',
-  setOk: (t, s) => t + ': ' + (tx('onList')[s] || s), setDel: t => t + ': removed from the list', setQueued: n => n === 1 ? ' · downloading 1 episode' : ' · downloading ' + n + ' episodes',
+  setOk: (t, s) => t + ': ' + (tx('onList')[s] || s), setSlow: t => t + ': AniList is slow, still saving …', setDel: t => t + ': removed from the list', setQueued: n => n === 1 ? ' · downloading 1 episode' : ' · downloading ' + n + ' episodes',
   fGenre: 'Genre', fFormat: 'Format', fStatus: 'Status', fSeason: 'Season', fSort: 'Sort', fAll: 'All', fSearch: 'Search', fSearchNone: 'Search titles …',
   sortN: { POPULARITY_DESC: 'Popular', TRENDING_DESC: 'Trending', SCORE_DESC: 'Top rated', START_DATE_DESC: 'Newest', TITLE_ROMAJI: 'Title A–Z', SEARCH_MATCH: 'Best match' },
   hbSearchT: 'Search anime', hbNone: 'Nothing found', hbNoneSub: 'Try other filters or another search', hbResults: n => n + (n >= 30 ? '+' : '') + ' results',
@@ -730,8 +730,11 @@ async function hubSet(c, status, progress) {
   hubPatch(c.id, status === 'REMOVE' ? null : status, progress);
   libRender();
   let r = null;
+  const slow = setTimeout(() => toast(tx('setSlow', c.title), 8000), 6000);
   try { r = await invoke('anime_hub_set', { id: c.id, status, progress, load: status === 'CURRENT' }); }
-  catch (e) { hubPatch(c.id, was.list, was.progress); if (lib) libRender(); buzz('edge'); toast(rmsg(e), 4000); return; }
+  catch (e) { hubPatch(c.id, was.list, was.progress); if (lib) libRender(); buzz('edge'); toast(c.title + ': ' + rmsg(e), 7000); return; }
+  finally { clearTimeout(slow); }
+  if (r && r.superseded) return;   // a newer choice for the same show took over
   const q = r && r.queued && r.queued.eps;
   toast(status === 'REMOVE' ? tx('setDel', c.title) : tx('setOk', c.title, status) + (q ? tx('setQueued', q) : ''), 3200);
   hubRefreshMine(c.id);

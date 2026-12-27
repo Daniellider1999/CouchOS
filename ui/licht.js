@@ -105,11 +105,12 @@ const epLine = it => (it.ep != null ? tx('asEp', it.ep) : '') + (it.epTitle && !
 // a list. The block stays hidden until Up is pressed on the tile (s.r = 'n'); Down or B puts it away again (2026-12-25).
 const STRIP = 3;
 const shelfNow = () => [...animeHome(), ...anime.coming].slice(0, STRIP);
-const stripHas = () => { const t = tile(); return !!t && t.id === 'anime' && (shelfNow().length > 0 || anime.airing.length > 0); };
+const soon = () => [...anime.airing, ...anime.later].slice(0, 4);   // this week first, then the next ones after it
+const stripHas = () => { const t = tile(); return !!t && t.id === 'anime' && (shelfNow().length > 0 || soon().length > 0); };
 const stripOn = () => s.r === 'n' && stripHas();
 const wait = it => { const t = comingText(it).split(' · '); return comingWay(it) ? t.join(', ') : t[0]; };   // on a card: without the time of the next try
 function drawStrip() {
-  const L = shelfNow(), air = anime.airing.slice(0, 4), more = animeHome().length + anime.coming.length - L.length;
+  const L = shelfNow(), air = soon(), more = animeHome().length + anime.coming.length - L.length;
   put('li-new', JSON.stringify([L, air, prefs.lang, L.map(x => x.coming ? wait(x) : 0), new Date().toDateString()]), L.map((x, i) => fx('n', i, 'card' + (x.coming ? ' wait' : ''),
     `<div class="pic">${x.still || x.banner || x.cover ? `<img src="${esc(x.still || x.banner || x.cover)}" alt="" decoding="async">` : ''}</div><b>${esc(x.title)}</b><span>${x.coming ? esc(tx('asEp', x.ep) + ', ' + wait(x)) : `${animeNew(x) ? `<em>${esc(tx('liNew'))}</em>` : ''}${esc(epLine(x))}`}</span>`)).join('') +
     (air.length ? `<div class="rel"><h3>${esc(tx('liSoon'))}</h3>${air.slice(0, more > 0 ? 3 : 4).map(a => `<p><b>${esc(a.title)}</b><span>${esc(airWhen(a.at))}</span></p>`).join('')}</div>` : ''));

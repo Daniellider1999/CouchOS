@@ -319,13 +319,12 @@ pub fn anime_hub_set(id: i64, status: String, progress: i64, load: bool) -> Resu
         return Err("Ungültiger Status".into());
     }
     let progress = progress.clamp(0, 5000);
-    let r = if status == "REMOVE" {
-        dl::send("DELETE", "/api/v1/anilist/list-entry", &json!({ "mediaId": id, "type": "anime" }), 15)
-    } else {
-        save_entry(id, &status, progress)
-    };
+    let r = save_entry(id, &status, progress);
+    if matches!(&r, Ok(v) if v["superseded"] == true) {
+        return Ok(json!({ "ok": true, "superseded": true }));
+    }
     log(&format!("hub: {id} -> {status} (progress {progress}): {}", r.as_ref().map(|_| "ok".to_string()).unwrap_or_else(|e| e.clone())));
-    r.map_err(|_| "AniList hat die Änderung nicht übernommen (Details in launcher.log)".to_string())?;
+    r.map_err(|e| save_message(&e).to_string())?;
     // Seanime re-reads the list, so library, shelf, Laden tab and the AutoRules task see the change
     let _ = dl::post("/api/v1/anilist/collection", &json!({}), 20);
     forget("mine:");
@@ -340,21 +339,86 @@ pub fn anime_hub_set(id: i64, status: String, progress: i64, load: bool) -> Resu
     Ok(json!({ "ok": true, "queued": queued }))
 }
 
+static WRITES: Mutex<BTreeMap<i64, u64>> = Mutex::new(BTreeMap::new()); // show -> number of its newest change
+
+/// Seanime or AniList did not answer (timeout, connection, busy): worth another try. A refusal is not.
+fn worth_retry(e: &str) -> bool {
+    if !e.starts_with("Seanime ") {
+        return true; // no answer from Seanime at all
+    }
+    let t = e.replace('\\', "").to_lowercase();
+    t.contains("\"code\":429") || !(e.starts_with("Seanime 4") || t.contains("\"code\":4") || t.contains("validation") || t.contains("invalid token"))
+}
+fn save_message(e: &str) -> &'static str {
+    if worth_retry(e) {
+        "AniList antwortet gerade nicht, Status nicht gespeichert. Bitte in ein paar Minuten nochmal"
+    } else {
+        "AniList hat die Änderung abgelehnt (Details in launcher.log)"
+    }
+}
+/// Up to three tries with a pause in between. None = a newer change of the same show took over.
+fn retrying(waits: [u64; 2], newest: impl Fn() -> bool, mut f: impl FnMut() -> Result<Value, String>) -> Option<Result<Value, String>> {
+    let mut r = f();
+    for w in waits {
+        match &r {
+            Err(e) if worth_retry(e) => log(&format!("hub: no answer, trying again in {w} s: {}", e.chars().take(120).collect::<String>())),
+            _ => break,
+        }
+        std::thread::sleep(std::time::Duration::from_secs(w));
+        if !newest() {
+            return None;
+        }
+        r = f();
+    }
+    if newest() { Some(r) } else { None }
+}
+fn list_entry(coll: &Value, id: i64) -> Option<Value> {
+    coll["MediaListCollection"]["lists"].as_array().into_iter().flatten()
+        .flat_map(|l| l["entries"].as_array().into_iter().flatten().map(move |e| (l, e)))
+        .filter(|(_, e)| e["media"]["id"].as_i64() == Some(id)).last()
+        .map(|(l, e)| { let mut e = e.clone(); if e["status"].is_null() { e["status"] = l["status"].clone(); } e })
+}
+/// After a failure: AniList may have taken the change although the answer never came back
+fn arrived(id: i64, status: &str, progress: i64) -> bool {
+    if dl::post("/api/v1/anilist/collection", &json!({}), 20).is_err() {
+        return false;
+    }
+    let Ok(coll) = dl::get("/api/v1/anilist/collection", 10) else { return false };
+    if !coll["MediaListCollection"]["lists"].is_array() {
+        return false;
+    }
+    match list_entry(&coll, id) {
+        None => status == "REMOVE",
+        Some(e) => e["status"] == status && e["progress"].as_i64().unwrap_or(0) == progress,
+    }
+}
+/// Every list change goes through here (hub and downloads): tries again when nobody answers, and never lets an old try
+/// overwrite a newer choice ({ "superseded": true }).
+pub(crate) fn save_entry(id: i64, status: &str, progress: i64) -> Result<Value, String> {
+    let n = { let mut w = WRITES.lock().unwrap(); let n = w.entry(id).or_insert(0); *n += 1; *n };
+    let newest = || WRITES.lock().unwrap().get(&id) == Some(&n);
+    let r = retrying([3, 8], newest, || if status == "REMOVE" {
+        dl::send("DELETE", "/api/v1/anilist/list-entry", &json!({ "mediaId": id, "type": "anime" }), 15)
+    } else {
+        write_entry(id, status, progress)
+    });
+    match r {
+        None => { log(&format!("hub: {id} -> {status}: replaced by a newer change")); Ok(json!({ "superseded": true })) }
+        Some(Err(e)) if arrived(id, status, progress) => { log(&format!("hub: {id} -> {status}: saved although the answer was: {e}")); Ok(Value::Null) }
+        Some(Err(_)) if !newest() => Ok(json!({ "superseded": true })),
+        Some(r) => r,
+    }
+}
+
 /// AniList list entry through Seanime (2026-11-26 fix): AniList refuses the mutation unless the score is an integer,
 /// and Seanime passes a missing score on as null ("The score raw must be an integer"). So every write carries the
 /// entry's current score (Seanime reads it as POINT_100 = AniList's raw score) and its dates; a show going to
 /// Watching / Rewatch gets today as start date, a finished one today as end date, when none is set yet.
-pub(crate) fn save_entry(id: i64, status: &str, progress: i64) -> Result<Value, String> {
+fn write_entry(id: i64, status: &str, progress: i64) -> Result<Value, String> {
     forget("mine:coll");
-    let coll = dl::get("/api/v1/anilist/collection", 10).unwrap_or(Value::Null);
-    let mut cur = Value::Null;
-    for l in coll["MediaListCollection"]["lists"].as_array().into_iter().flatten() {
-        for e in l["entries"].as_array().into_iter().flatten() {
-            if e["media"]["id"].as_i64() == Some(id) {
-                cur = e.clone();
-            }
-        }
-    }
+    // without the current entry its score and dates would be overwritten with nothing: then rather an error
+    let coll = dl::get("/api/v1/anilist/collection", 10)?;
+    let cur = list_entry(&coll, id).unwrap_or(Value::Null);
     let score = cur["score"].as_f64().map(|s| s.round() as i64).unwrap_or(0);
     let date = |v: &Value| if v["year"].is_number() { json!({ "year": v["year"], "month": v["month"], "day": v["day"] }) } else { json!({}) };
     let mut started = date(&cur["startedAt"]);
@@ -448,4 +512,39 @@ pub fn anime_hub_calendar(force: Option<bool>) -> Result<Value, String> {
         c
     }).collect();
     Ok(json!({ "now": now(), "shows": shows, "items": items }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const LATE: &str = "http://127.0.0.1:43211/api/v1/anilist/list-entry: Network Error: timed out";
+    const REFUSED: &str = r#"Seanime 500: {"error":"{"networkErrors":{"code":400,"message":"validation"}}"}"#;
+
+    #[test]
+    fn retries_only_without_an_answer() {
+        assert!(worth_retry(LATE) && worth_retry("Seanime 500: AniList timeout") && worth_retry(r#"Seanime 500: {\"code\":429}"#));
+        assert!(!worth_retry(REFUSED) && !worth_retry("Seanime 401: no") && !worth_retry(r#"Seanime 500: {\"code\":400}"#));
+        assert_ne!(save_message(LATE), save_message(REFUSED));
+        let run = |fails: usize, e: &str| {
+            let mut n = 0;
+            let r = retrying([0, 0], || true, || { n += 1; if n <= fails { Err(e.to_string()) } else { Ok(json!(n)) } });
+            (r.unwrap().is_ok(), n)
+        };
+        assert_eq!(run(0, LATE), (true, 1));
+        assert_eq!(run(2, LATE), (true, 3));
+        assert_eq!(run(9, LATE), (false, 3));
+        assert_eq!(run(9, REFUSED), (false, 1));
+    }
+    #[test]
+    fn newer_change_wins() {
+        let mut n = 0;
+        assert!(retrying([0, 0], || false, || { n += 1; Err(LATE.into()) }).is_none());
+        assert_eq!(n, 1);
+    }
+    #[test]
+    fn finds_the_entry_with_its_list_status() {
+        let c = json!({ "MediaListCollection": { "lists": [{ "status": "PLANNING", "entries": [{ "media": { "id": 7 }, "score": 80 }] }] } });
+        let e = list_entry(&c, 7).unwrap();
+        assert!(e["status"] == "PLANNING" && e["score"] == 80 && list_entry(&c, 8).is_none());
+    }
 }

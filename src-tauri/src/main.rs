@@ -1088,27 +1088,33 @@ fn anime_feed() -> Result<Value, String> {
     }
     notes.sort_by_key(|n| n["ageH"].as_u64().unwrap_or(0));
     // next episodes airing within 7 days for the shows being watched (AniList via Seanime)
-    let mut airing: Vec<Value> = vec![];
+    // `later`: the releases after that, only for the row above the Anime tile (no notification)
+    let (mut airing, mut later): (Vec<Value>, Vec<Value>) = (vec![], vec![]);
     for l in d["lists"].as_array().into_iter().flatten().filter(|l| l["status"] == "CURRENT") {
         for e in l["entries"].as_array().into_iter().flatten() {
             let m = &e["media"];
             let (at, until) = (m["nextAiringEpisode"]["airingAt"].as_i64(), m["nextAiringEpisode"]["timeUntilAiring"].as_i64());
             if let (Some(at), Some(u)) = (at, until) {
                 let key = format!("air:{}:{}", m["id"], m["nextAiringEpisode"]["episode"]);
-                if u > 0 && u < 7 * 86400 && !seen.contains_key(&key) {
-                    airing.push(json!({ "key": key, "kind": "air", "id": m["id"], "ep": m["nextAiringEpisode"]["episode"], "at": at,
-                        "title": anime_title(m), "cover": m["coverImage"]["large"], "color": m["coverImage"]["color"] }));
+                let x = json!({ "key": key, "kind": "air", "id": m["id"], "ep": m["nextAiringEpisode"]["episode"], "at": at,
+                    "title": anime_title(m), "cover": m["coverImage"]["large"], "color": m["coverImage"]["color"] });
+                if u >= 7 * 86400 {
+                    later.push(x);
+                } else if u > 0 && !seen.contains_key(&key) {
+                    airing.push(x);
                 }
             }
         }
     }
     airing.sort_by_key(|a| a["at"].as_i64().unwrap_or(0));
+    later.sort_by_key(|a| a["at"].as_i64().unwrap_or(0));
+    later.truncate(4);
     notes.extend(airing.iter().cloned());
     let shows: std::collections::HashSet<i64> = lib.files.iter().filter_map(|f| f["mediaId"].as_i64()).collect();
     // next episodes that aired but are not on disk yet (loading / waiting / no release yet): the hub's Weiterschauen
     // row shows them after the ready ones, so a show never just vanishes from it while its episode is on the way
     let coming = dl::coming();
-    Ok(json!({ "items": items, "airing": airing, "notes": notes, "coming": coming, "library": { "shows": shows.len(), "files": lib.files.len() } }))
+    Ok(json!({ "items": items, "airing": airing, "later": later, "notes": notes, "coming": coming, "library": { "shows": shows.len(), "files": lib.files.len() } }))
 }
 
 /// Anime library: every show that has episodes in C:\Anime, with each local episode (watched = AniList progress

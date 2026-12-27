@@ -1,5 +1,13 @@
 # Changelog
 
+## Not released yet
+
+- Style Lichtspiel: Up on the Anime tile also shows the next releases of your shows that are more than a week away, with their
+  date. Before, the row was missing between two seasons. Dates further away than a week no longer show just a weekday.
+- Changing the status of a show tries again when AniList is slow, and checks whether the change arrived after all. The message
+  says which show it is about and whether AniList did not answer or refused. A slow save never overwrites a newer choice, and a
+  show keeps its score and dates when the list cannot be read.
+
 ## 1.3.0
 
 - Style Lichtspiel runs much smoother on a 4K screen. The wallpaper, the change between two wallpapers and the dark shade over

@@ -368,6 +368,8 @@ const RUST_EN = [
   [/^Kacheln neu geladen$/, 'Tiles reloaded'], [/^unbekannt$/, 'unknown'],
   [/^Stream wird beendet$/, 'Ending the stream'], [/^Beendet$/, 'Closed'], [/^App läuft nicht mehr$/, 'The app is no longer running'],
   [/^Keine App aktiv$/, 'No app is running'], [/^Seanime: Fehler (\d+)$/, 'Seanime: error $1'],
+  [/^AniList antwortet gerade nicht, Status nicht gespeichert\. Bitte in ein paar Minuten nochmal$/, 'AniList is not answering, the status was not saved. Please try again in a few minutes'],
+  [/^AniList hat die Änderung abgelehnt \(Details in launcher\.log\)$/, 'AniList refused the change (details in launcher.log)'],
   [/^Seanime nicht erreichbar: (.*)$/, 'Seanime not reachable: $1'], [/^Datei nicht in (.*)$/, 'File is not in $1'], [/^Home Assistant ist nicht eingerichtet$/, 'Home Assistant is not set up'],
   [/^Kachel hat keine lokale Aktion$/, 'This tile needs Home Assistant'], [/^Downloads sind nicht eingerichtet$/, 'Downloads are not set up'],
 ];
@@ -395,7 +397,7 @@ let tiles = [], focus = 0, status = { service: false }, lastInput = Date.now(), 
 let menu = -1, launching = null, launchTimer = null, focused = true, idleLevel = 0;
 let allTiles = [], arrange = null;   // arrange = { list, hidden:Set, idx, grab } while "Kacheln anordnen" is open
 // Anime tile: next episodes ready on disk (Rust anime_feed -> Seanime). items: {id,title,ep,epTitle,still,cover,banner,color,unwatched,ageH}
-const anime = { items: [], coming: [], airing: [], notes: [], library: null, key: '', shown: false, bd: '', sel: -1 };
+const anime = { items: [], coming: [], airing: [], later: [], notes: [], library: null, key: '', shown: false, bd: '', sel: -1 };
 // Anime library view (ui/library.js); declared here because the home screen code reads it from the start
 let lib = null;
 const IC_LIB = '<svg class="ic" viewBox="0 0 24 24"><path d="M4 4h3v16H4zM9 4h3v16H9z"/><path d="M14.5 5.2l2.9-.8 3.9 14.5-2.9.8z"/><path d="M3 20.5h18"/></svg>';
@@ -1309,12 +1311,12 @@ setInterval(miniUpdate, 1000);   // cheap: follows menu/editor/view changes and 
 async function animeFetch() {
   if (!tiles.some(t => t.id === 'anime')) return;
   let items = [];
-  let airing = [];
+  let airing = [], later = [];
   let notes = [], library = null, coming = [];
-  try { const f = (await invoke('anime_feed')) || {}; items = f.items || []; airing = f.airing || []; notes = f.notes || []; library = f.library || null; coming = f.coming || []; }
+  try { const f = (await invoke('anime_feed')) || {}; items = f.items || []; airing = f.airing || []; later = f.later || []; notes = f.notes || []; library = f.library || null; coming = f.coming || []; }
   catch (e) { items = []; }
   anime.coming = coming;   // aired, not on disk yet (loading / no release yet): hub Weiterschauen, 2026-12-06
-  anime.items = items; anime.airing = airing; anime.notes = notes; anime.library = library;
+  anime.items = items; anime.airing = airing; anime.later = later; anime.notes = notes; anime.library = library;
   update();
   if (lib) libRender();
 }
@@ -1407,6 +1409,7 @@ async function animePlay(it, hub) {
 function airWhen(at) {
   const d = new Date(at * 1000), now = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(d) - day(now)) / 86400000), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (diff > 6) return d.getDate() + (isEn() ? ' ' : '. ') + tx('months')[d.getMonth()] + ' ' + hm;   // a weekday alone would mean this week
   return (diff === 0 ? tx('airToday') : diff === 1 ? tx('airTomorrow') : tx('airDays')[d.getDay()]) + ' ' + hm;
 }
 function shelfBackdrop(on) {
@@ -1423,7 +1426,7 @@ function shelfBackdrop(on) {
 }
 function shelfUpdate() {
   const want = shelfWanted(), el = $('ashelf');
-  const key = prefs.layout + '|' + prefs.lang + '|' + shelfCards() + '|' + JSON.stringify(animeHome().slice(0, 3)) + JSON.stringify(anime.airing.slice(0, 4)) + JSON.stringify(anime.library) + anime.notes.length + '|' + mini.shown;
+  const key = prefs.layout + '|' + prefs.lang + '|' + shelfCards() + '|' + JSON.stringify(animeHome().slice(0, 3)) + JSON.stringify(anime.airing.slice(0, 4)) + JSON.stringify(anime.later) + JSON.stringify(anime.library) + anime.notes.length + '|' + mini.shown;
   if (want && (!anime.shown || key !== anime.key)) {
     const fresh = !anime.shown;
     anime.shown = true; anime.key = key; shelfRender(); el.hidden = false;
