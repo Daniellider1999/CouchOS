@@ -14,6 +14,7 @@ mod dl;
 mod fx;
 mod hid;
 mod hub;
+mod signin;
 mod inapp;
 mod keys;
 mod media;
@@ -3100,6 +3101,8 @@ fn main() {
                 thread::spawn(dl::auto_loop); // new episodes of Watching shows, every 15 min
             }
             if st.anime.enabled {
+            let gh = h.clone();
+            thread::spawn(move || signin::watch_loop(gh)); // Seanime signed out of AniList? remember, then catch up (signin.rs)
             thread::spawn(move || dl::watch_loop(dh)); // a download finished -> library scan + UI reload (dl.rs)
             }
             let wsh = sh2.clone();

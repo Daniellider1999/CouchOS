@@ -41,7 +41,7 @@ static JOBS: std::sync::Mutex<Vec<Value>> = std::sync::Mutex::new(Vec::new());
 // sequels + popular this season (AniList, rate-limited): fetched at most every 10 minutes
 static DISCOVER: std::sync::Mutex<Option<(u64, Vec<Value>, Vec<Value>)>> = std::sync::Mutex::new(None);
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 pub(crate) fn get(path: &str, secs: u64) -> Result<Value, String> {
@@ -363,6 +363,7 @@ pub fn auto_loop() {
     }
 }
 fn catch_up() -> Result<(), String> {
+    crate::signin::settle()?; // after a sign-in AniList first gets what was watched meanwhile, or it would load again
     let _ = post("/api/v1/anilist/collection", &json!({}), 20); // fresh progress from AniList (another device may have watched)
     let l = lib()?;
     let q = queued_load();

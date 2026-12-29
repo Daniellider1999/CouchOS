@@ -4,6 +4,9 @@
 
 - Style Lichtspiel: Up on the Anime tile also shows the next releases of your shows that are more than a week away, with their
   date. Before, the row was missing between two seasons. Dates further away than a week no longer show just a weekday.
+- Seanime signs itself out of AniList when AniList once answers "invalid token", and then only counts episodes on the PC without
+  saying so. Couch OS notices that now, shows it in the Anime section, and after the next sign-in sends everything watched in
+  the meantime to AniList by itself. Progress only moves forward, and nothing watched is downloaded again.
 - Changing the status of a show tries again when AniList is slow, and checks whether the change arrived after all. The message
   says which show it is about and whether AniList did not answer or refused. A slow save never overwrites a newer choice, and a
   show keeps its score and dates when the list cannot be read.

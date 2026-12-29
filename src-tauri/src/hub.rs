@@ -33,7 +33,7 @@ fn cached(key: &str, ttl: u64, f: impl FnOnce() -> Result<Value, String>) -> Res
     c.insert(key.to_string(), (now(), v.clone()));
     Ok(v)
 }
-fn forget(prefix: &str) {
+pub(crate) fn forget(prefix: &str) {
     CACHE.lock().unwrap().retain(|k, _| !k.starts_with(prefix));
 }
 
@@ -187,6 +187,7 @@ pub fn anime_hub_home() -> Result<Value, String> {
     out.insert("season".to_string() + "Name", json!([season, year]));
     out.insert("upcomingName".into(), json!([ns, ny]));
     out.insert("genres".into(), json!(GENRES));
+    out.insert("signedOut".into(), json!(crate::signin::signed_out()));
     log(&format!("hub: home in {} ms", t0.elapsed().as_millis()));
     Ok(Value::Object(out))
 }
@@ -372,7 +373,7 @@ fn retrying(waits: [u64; 2], newest: impl Fn() -> bool, mut f: impl FnMut() -> R
     }
     if newest() { Some(r) } else { None }
 }
-fn list_entry(coll: &Value, id: i64) -> Option<Value> {
+pub(crate) fn list_entry(coll: &Value, id: i64) -> Option<Value> {
     coll["MediaListCollection"]["lists"].as_array().into_iter().flatten()
         .flat_map(|l| l["entries"].as_array().into_iter().flatten().map(move |e| (l, e)))
         .filter(|(_, e)| e["media"]["id"].as_i64() == Some(id)).last()
@@ -395,12 +396,16 @@ fn arrived(id: i64, status: &str, progress: i64) -> bool {
 /// Every list change goes through here (hub and downloads): tries again when nobody answers, and never lets an old try
 /// overwrite a newer choice ({ "superseded": true }).
 pub(crate) fn save_entry(id: i64, status: &str, progress: i64) -> Result<Value, String> {
+    save_entry_at(id, status, progress, &Value::Null)
+}
+/// `past` = the change as it was made earlier ({ startedAt, updatedAt }, signin.rs): its days instead of today
+pub(crate) fn save_entry_at(id: i64, status: &str, progress: i64, past: &Value) -> Result<Value, String> {
     let n = { let mut w = WRITES.lock().unwrap(); let n = w.entry(id).or_insert(0); *n += 1; *n };
     let newest = || WRITES.lock().unwrap().get(&id) == Some(&n);
     let r = retrying([3, 8], newest, || if status == "REMOVE" {
         dl::send("DELETE", "/api/v1/anilist/list-entry", &json!({ "mediaId": id, "type": "anime" }), 15)
     } else {
-        write_entry(id, status, progress)
+        write_entry(id, status, progress, past)
     });
     match r {
         None => { log(&format!("hub: {id} -> {status}: replaced by a newer change")); Ok(json!({ "superseded": true })) }
@@ -414,7 +419,7 @@ pub(crate) fn save_entry(id: i64, status: &str, progress: i64) -> Result<Value, 
 /// and Seanime passes a missing score on as null ("The score raw must be an integer"). So every write carries the
 /// entry's current score (Seanime reads it as POINT_100 = AniList's raw score) and its dates; a show going to
 /// Watching / Rewatch gets today as start date, a finished one today as end date, when none is set yet.
-fn write_entry(id: i64, status: &str, progress: i64) -> Result<Value, String> {
+fn write_entry(id: i64, status: &str, progress: i64, past: &Value) -> Result<Value, String> {
     forget("mine:coll");
     // without the current entry its score and dates would be overwritten with nothing: then rather an error
     let coll = dl::get("/api/v1/anilist/collection", 10)?;
@@ -422,9 +427,12 @@ fn write_entry(id: i64, status: &str, progress: i64) -> Result<Value, String> {
     let score = cur["score"].as_f64().map(|s| s.round() as i64).unwrap_or(0);
     let date = |v: &Value| if v["year"].is_number() { json!({ "year": v["year"], "month": v["month"], "day": v["day"] }) } else { json!({}) };
     let mut started = date(&cur["startedAt"]);
+    if started.get("year").is_none() {
+        started = date(&past["startedAt"]);
+    }
     let mut completed = date(&cur["completedAt"]);
     let today = {
-        let (y, m, d) = civil(now());
+        let (y, m, d) = civil(past["updatedAt"].as_u64().unwrap_or_else(now));
         json!({ "year": y, "month": m, "day": d })
     };
     if matches!(status, "CURRENT" | "REPEATING" | "COMPLETED") && started.get("year").is_none() {

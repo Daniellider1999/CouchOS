@@ -812,6 +812,14 @@ function hubReload() {
   if (lib.hub.cal) calLoad(true);
   if (lib.hub.det.length) hubDetReload(detTop());
 }
+// Seanime's sign-in changed (Rust signin.rs): signed out, or signed in and the progress of the meantime is on AniList
+Object.assign(STR.de, { siOut: 'Seanime ist bei AniList abgemeldet. Bitte in Seanime neu anmelden', siSent: n => 'Wieder bei AniList angemeldet' + (n ? ' · ' + (n === 1 ? '1 Serie' : n + ' Serien') + ' nachgetragen' : ''), siFail: n => (n === 1 ? '1 Serie' : n + ' Serien') + ' konnte AniList nicht übernehmen (Details in launcher.log)' });
+Object.assign(STR.en, { siOut: 'Seanime is signed out of AniList. Please sign in again in Seanime', siSent: n => 'Signed in to AniList again' + (n ? ' · ' + (n === 1 ? '1 show' : n + ' shows') + ' caught up' : ''), siFail: n => 'AniList did not take ' + (n === 1 ? '1 show' : n + ' shows') + ' (details in launcher.log)' });
+listen('anime-signin', e => {
+  const p = e.payload || {};
+  if (lib) { toast(p.out ? tx('siOut') : p.failed ? tx('siFail', p.failed) : tx('siSent', p.sent || 0), 6000); hubReload(); }
+  libReload();
+});
 listen('anime-hub', () => {
   if (!lib) libOpen('home');
   else { if (lib.hub) { lib.hub.det = []; lib.hub.pick = null; } lib.tab = 'home'; libRender(); }

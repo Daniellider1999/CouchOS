@@ -16,6 +16,7 @@ const DE = {
   laSeen1: 'Als gesehen markieren', laSeenAll: 'Alle als gesehen markieren', laSeenS: 'verschwindet vom Startbildschirm, die Datei bleibt', laArrived: 'Neu angekommen', laLoading: 'Lädt gerade', laMissing: 'Fehlt noch', laNothing: 'Alles da, nichts lädt',
   laHand: 'Von Hand suchen in Seanime', laHandS: 'Torrents selbst aussuchen', laFind: 'Serie zum Laden suchen', laFindS: 'Serie öffnen, dann Folgen holen', laNextUp: 'Als Nächstes', laReadyHere: 'Liegt auf diesem PC', laAuto: 'lädt nach der Ausstrahlung von selbst',
   laWeeks: 'Links und rechts weiter zu anderen Wochen', laSeasons: 'Deine Staffeln', laDay0: 'Nichts', laRate: n => 'Bewertung ' + n, laIn: t => 'In ' + t, laQ: q => 'Suche: ' + q, laEmptyList: 'Hier ist noch nichts', laRetry: 'Nochmal versuchen',
+  laOut: 'Seanime ist bei AniList abgemeldet. Dein Fortschritt bleibt auf diesem PC und geht nach dem Anmelden von selbst zu AniList', laSignIn: 'In Seanime anmelden',
 };
 const EN = {
   laTabs: ['Home', 'Discover', 'My shows', 'Calendar', 'Downloads'], laSearch: 'Search', laOpen: 'Open', laPick: 'Choose', laReset: 'Clear filters', laGet: 'Get all',
@@ -25,6 +26,7 @@ const EN = {
   laSeen1: 'Mark as seen', laSeenAll: 'Mark all as seen', laSeenS: 'leaves the home screen, the file stays', laArrived: 'Just arrived', laLoading: 'Loading now', laMissing: 'Still missing', laNothing: 'Everything is here, nothing is loading',
   laHand: 'Search by hand in Seanime', laHandS: 'Pick torrents yourself', laFind: 'Find a show to download', laFindS: 'Open the show, then get episodes', laNextUp: 'Next up', laReadyHere: 'Ready on this PC', laAuto: 'downloads by itself after release',
   laWeeks: 'Keep going left or right for other weeks', laSeasons: 'Your seasons', laDay0: 'Nothing', laRate: n => 'Score ' + n, laIn: t => 'In ' + t, laQ: q => 'Search: ' + q, laEmptyList: 'Nothing here yet', laRetry: 'Try again',
+  laOut: 'Seanime is signed out of AniList. Your progress stays on this PC and goes to AniList by itself once you sign in', laSignIn: 'Sign in in Seanime',
 };
 const TABS = ['home', 'browse', 'list', 'cal', ...(SETUP.downloads ? ['dl'] : [])], COLS = 7;
 let S = null, box = null, key0 = '', cache = [], bgT = 0, bgU = null;    // S: the screen as drawn last
@@ -69,6 +71,7 @@ const SC = {
   home() {
     const H = hub(), d = H.home.data || {}, rows = [], add = (id, t, kind, items, o) => { if (items && items.length) rows.push(sect(id, t, kind, items, o)); };
     if (!H.home.data && H.home.state !== 'down') hubLoadHome();
+    if (d.signedOut) rows.push(sect('out', tx('laOut'), 'btn', [{ n: tx('laSignIn'), go: () => hubSeanime() }]));
     add('cont', tx('rowCont'), 'cont', anime.items.concat(anime.coming || []));
     add('watch', tx('rowWatching'), 'media', d.watching, { bar: 1, sub: c => esc(tx('laOf', c.progress || 0, c.eps)) });
     add('seq', tx('laNewSeasons'), 'media', lib.dl && lib.dl.data && lib.dl.data.sequels);
